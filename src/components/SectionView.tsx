@@ -168,8 +168,9 @@ const SectionView: React.FC<SectionViewProps> = ({
   const navigate = useNavigate();
 
   // Estados de animación y UI
-  const [displayedCategory, setDisplayedCategory] =
-    useState<CategoryGroup>(category);
+ // Añadimos un valor por defecto por si 'category' llega vacío
+const [displayedCategory, setDisplayedCategory] =
+    useState<CategoryGroup>(category || { id: 'Building Intelligence', name: 'Building Intelligence', description: '', imageUrl: '', projects: [] });
 
   const [showDB, setShowDB] = useState(false);
   const [showPlus, setShowPlus] = useState(false);
