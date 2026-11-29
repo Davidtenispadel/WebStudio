@@ -1,13 +1,5 @@
 // functions/api/building-intelligence.js
-// DB+ Building Intelligence — Analyst RAG for UK Building Regulations
-// Endpoint: /api/building-intelligence
-//
-// Three possible states:
-//   - needs_clarification  → asks for missing data before analysing
-//   - requires_attention   → flags gaps / contradictions / risks
-//   - clear_preliminary    → no issues found; preliminary observation only
-//
-// In ALL cases, verdict = "PENDING_ARCHITECT_REVIEW".
+// DB+ Building Intelligence — Analyst RAG con Qdrant
 
 const ANALYST_INSTRUCTIONS = `
 You are DB+ Building Intelligence Analyst, a technical analyst
@@ -71,13 +63,7 @@ RESPONSE FORMAT (strict JSON):
   "missing_data": ["datum1", "datum2"],
   "preliminary_clear_statement": "string, ONLY present when overall_assessment is clear_preliminary"
 }
-
-If status is "needs_clarification", leave technical_answer,
-gaps, contradictions and missing_data as empty strings/arrays.
 `;
-
-const EMBEDDING_MODEL = "@cf/baai/bge-large-en-v1.5";
-const ANALYSIS_MODEL = "@cf/meta/llama-3.3-70b-instruct";
 
 const CORS_HEADERS = {
   "Content-Type": "application/json",
@@ -104,110 +90,85 @@ export async function onRequestOptions() {
   });
 }
 
-function buildQueries(question) {
-  return [
-    question,
-    `${question} — exceptions, exemptions, alternatives, cases where not required`,
-    `${question} — mandatory requirements, must, shall, approved document`,
-  ];
-}
-
 export async function onRequestPost(context) {
   const { request, env } = context;
 
   try {
     const body = await request.json();
-    const question =
-      typeof body?.question === "string" ? body.question.trim() : "";
+    const question = typeof body?.question === "string" ? body.question.trim() : "";
 
     if (!question) {
-      return jsonResponse(400, {
-        success: false,
-        answer: "Please enter a technical question.",
-      });
+      return jsonResponse(400, { success: false, answer: "Please enter a technical question." });
     }
 
-    if (question.length > 8000) {
-      return jsonResponse(400, {
-        success: false,
-        answer: "Your question is too long.",
-      });
-    }
-
-    // 1. Embeddings for the 3 angled queries
-    const queries = buildQueries(question);
-    const embeddings = await env.AI.run(EMBEDDING_MODEL, {
-      text: queries,
+    // 1. Convertir la pregunta en vector usando Workers AI
+    const embeddingResponse = await env.AI.run("@cf/baai/bge-large-en-v1.5", {
+      text: [question]
     });
 
-    // 2. Query Vectorize for each embedding
-    const allMatches = [];
-    for (const vector of embeddings.data) {
-      const result = await env.VECTORIZE.query(vector, {
-        topK: 5,
-        returnMetadata: true,
-      });
-      allMatches.push(...result.matches);
+    if (!embeddingResponse.success) {
+        throw new Error("Error generando embedding de la pregunta");
     }
 
-    // 3. Deduplicate and rank
-    const seen = new Set();
-    const uniqueMatches = allMatches
-      .filter((m) => {
-        if (seen.has(m.id)) return false;
-        seen.add(m.id);
-        return true;
-      })
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 10);
+    const queryVector = embeddingResponse.data[0];
 
-    if (uniqueMatches.length === 0) {
+    // 2. Buscar en Qdrant (usando las variables de entorno seguras)
+    const qdrantRes = await fetch(`${env.QDRANT_URL}/collections/building-regulations/points/search`, {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json', 
+        'api-key': env.QDRANT_API_KEY 
+      },
+      body: JSON.stringify({
+        vector: queryVector,
+        limit: 8,
+        with_payload: true
+      })
+    });
+
+    if (!qdrantRes.ok) {
+        throw new Error(`Error consultando Qdrant: ${qdrantRes.status} ${await qdrantRes.text()}`);
+    }
+
+    const qdrantData = await qdrantRes.json();
+    const matches = qdrantData.result;
+
+    if (!matches || matches.length === 0) {
       return jsonResponse(200, {
         success: true,
         status: "needs_clarification",
         overall_assessment: "needs_clarification",
-        clarifying_questions: [
-          "I could not find any indexed document relevant to your question. Could you rephrase it using technical terms from the Building Regulations?",
-        ],
+        clarifying_questions: ["I could not find any indexed document relevant to your question. Could you rephrase it?"],
         analysis: null,
         verdict: "PENDING_ARCHITECT_REVIEW",
-        disclaimer:
-          "No relevant sources found in the indexed library. A preliminary analysis cannot be produced without sources.",
+        disclaimer: "No relevant sources found in the indexed library.",
       });
     }
 
-    // 4. Build context with IDs for citation
-    const sources = uniqueMatches.map((m, i) => ({
+    // 3. Construir el contexto para el LLM
+    const sources = matches.map((hit, i) => ({
       id: i + 1,
-      document: m.metadata?.document || "Unknown document",
-      section: m.metadata?.section || "Unknown section",
-      page: m.metadata?.page || null,
-      version: m.metadata?.version || null,
-      date: m.metadata?.date || null,
-      excerpt: (m.metadata?.text || "").slice(0, 1500),
-      relevance_score: Number(m.score.toFixed(3)),
+      document: hit.payload.document || "UK Building Regulations",
+      section: "General",
+      page: null,
+      excerpt: (hit.payload.text || "").slice(0, 1500),
+      relevance_score: Number(hit.score.toFixed(3)),
     }));
 
     const contextText = sources
-      .map(
-        (s) =>
-          `[SOURCE ${s.id}] ${s.document} · ${s.section} · p.${s.page}${s.version ? ` (v.${s.version})` : ""}\n${s.excerpt}`
-      )
+      .map(s => `[SOURCE ${s.id}] ${s.document}\n${s.excerpt}`)
       .join("\n\n---\n\n");
 
-    // 5. Call the analyst model
-    const aiResponse = await env.AI.run(ANALYSIS_MODEL, {
+    // 4. Llamar al LLM (Llama 3.3 70B en Workers AI)
+    const aiResponse = await env.AI.run("@cf/meta/llama-3.3-70b-instruct", {
       messages: [
         { role: "system", content: ANALYST_INSTRUCTIONS },
-        {
-          role: "user",
-          content: `CONTEXT (indexed documents):\n\n${contextText}\n\nUSER QUESTION:\n${question}`,
-        },
+        { role: "user", content: `CONTEXT (indexed documents):\n\n${contextText}\n\nUSER QUESTION:\n${question}` }
       ],
-      max_tokens: 2048,
+      max_tokens: 2048
     });
 
-    // 6. Parse JSON response
+    // 5. Parsear la respuesta del LLM
     let parsed;
     try {
       const raw = aiResponse.response || "";
@@ -219,7 +180,7 @@ export async function onRequestPost(context) {
         overall_assessment: "requires_attention",
         clarifying_questions: [],
         technical_answer: aiResponse.response || "No answer generated.",
-        sources_used: sources.map((s) => s.id),
+        sources_used: sources.map(s => s.id),
         gaps: [],
         contradictions: [],
         missing_data: [],
@@ -227,18 +188,14 @@ export async function onRequestPost(context) {
       };
     }
 
-    // Normalise overall_assessment
     let overall = parsed.overall_assessment;
     if (parsed.status === "needs_clarification") {
       overall = "needs_clarification";
     } else if (!overall) {
-      const hasIssues =
-        (parsed.gaps && parsed.gaps.length > 0) ||
-        (parsed.contradictions && parsed.contradictions.length > 0);
+      const hasIssues = (parsed.gaps?.length > 0) || (parsed.contradictions?.length > 0);
       overall = hasIssues ? "requires_attention" : "clear_preliminary";
     }
 
-    // 7. Return
     return jsonResponse(200, {
       success: true,
       status: parsed.status || "analysis_complete",
@@ -258,12 +215,13 @@ export async function onRequestPost(context) {
             : null,
       },
       verdict: "PENDING_ARCHITECT_REVIEW",
-      disclaimer:
-        "Preliminary analysis. Does not replace validation by the responsible architect.",
+      disclaimer: "Preliminary analysis. Does not replace validation by the responsible architect.",
       module: "building-regulations",
       jurisdiction: "England",
     });
+
   } catch (error) {
+    console.error("ERROR BACKEND:", error);
     return jsonResponse(500, {
       success: false,
       answer: "DB+ Building Intelligence is temporarily unavailable.",
