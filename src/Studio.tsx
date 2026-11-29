@@ -25,16 +25,27 @@ const Studio: React.FC = () => {
   const [chatHistory, setChatHistory] = useState<{role: 'user' | 'assistant', text: string}[]>([]);
   const [isTyping, setIsTyping] = useState(false);
 
-  const activeCategory: CategoryGroup | null = React.useMemo(() => {
+    const activeCategory: CategoryGroup | null = React.useMemo(() => {
     if (isHome) return null;
-    const sectionName = PATH_TO_SECTION[location.pathname];
+    
+    // 1. Buscamos en las rutas
+    let sectionName = PATH_TO_SECTION[location.pathname];
+    
+    // 2. PARCHE: Si estamos en la URL de building-intelligence, forzamos el nombre
+    if (!sectionName && location.pathname.includes('building-intelligence')) {
+      sectionName = 'Building Intelligence';
+    }
+
     if (!sectionName) return null;
-    return CATEGORIES.find(cat => cat.name === sectionName) ?? null;
+    
+    // 3. Buscamos la categoría por nombre O por id (por si acaso)
+    return CATEGORIES.find(cat => cat.name === sectionName || cat.id === sectionName) ?? null;
   }, [location.pathname, isHome]);
 
-  useEffect(() => {
-    console.log("ACTIVE CATEGORY:", activeCategory?.name);
-  }, [activeCategory]);
+  // BORRAMOS EL CONSOLE.LOG QUE MOLESTA EN LA CONSOLA
+  // useEffect(() => {
+  //   console.log("ACTIVE CATEGORY:", activeCategory?.name);
+  // }, [activeCategory]);
 
   useEffect(() => {
     const isTouch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
