@@ -315,8 +315,9 @@ const [displayedCategory, setDisplayedCategory] =
     displayedCategory.name === StudioSection.BEHIND_DB;
   const isProjectJourney =
     displayedCategory.name === StudioSection.PROJECT_JOURNEY;
- const isBuildingIntelligence =
-  displayedCategory.name === "Building Intelligence";
+const isBuildingIntelligence =
+  displayedCategory?.id === "Building Intelligence" || 
+  displayedCategory?.name === "Building Intelligence";
 
   const scaleTarget =
     typeof window !== "undefined" && window.innerWidth >= 768 ? 0.5 : 0.4;
