@@ -174,7 +174,7 @@ export const CATEGORIES: CategoryGroup[] = [
   {
     id: 'Building Intelligence',
   name: 'Building Intelligence',
-  description: homeInsightDescription,
+  description: buildingIntelligenceDescription,
   imageUrl: '',
   projects: []
   },
