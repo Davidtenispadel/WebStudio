@@ -1,5 +1,5 @@
 // functions/api/building-intelligence.js
-// DB+ Building Intelligence — Analyst RAG con Qdrant
+// DB+ Building Intelligence — Analyst RAG con Qdrant (Modo Diagnóstico)
 
 const ANALYST_INSTRUCTIONS = `
 You are DB+ Building Intelligence Analyst, a technical analyst
@@ -30,18 +30,8 @@ GOLDEN RULES:
      - all required data is present in the user's question,
    THEN you must explicitly state that the case appears CLEAR
    from the indexed sources — BUT you must frame it as a
-   PRELIMINARY OBSERVATION, never as a verdict. Use wording
-   such as: "Based on the indexed sources, this case appears
-   clear and no gaps or contradictions have been detected.
-   This is a preliminary observation only and requires the
-   responsible architect's affirmation before any decision."
+   PRELIMINARY OBSERVATION, never as a verdict.
    Set "overall_assessment" to "clear_preliminary" in this case.
-
-DETERMINING overall_assessment:
-- "needs_clarification" → when status is needs_clarification
-- "requires_attention"   → when gaps OR contradictions exist
-- "clear_preliminary"    → when gaps AND contradictions are empty
-                            AND data is sufficient
 
 RESPONSE FORMAT (strict JSON):
 {
@@ -101,34 +91,43 @@ export async function onRequestPost(context) {
       return jsonResponse(400, { success: false, answer: "Please enter a technical question." });
     }
 
-    // 1. Convertir la pregunta en vector usando Workers AI
-    const embeddingResponse = await env.AI.run("@cf/baai/bge-large-en-v1.5", {
-      text: [question]
-    });
-
-    // AQUÍ ESTABA EL ERROR. Eliminada la comprobación de .success
-    const queryVector = embeddingResponse.data[0];
-
-    // 2. Buscar en Qdrant (usando las variables de entorno seguras)
-    const qdrantRes = await fetch(`${env.QDRANT_URL}/collections/building-regulations/points/search`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json', 
-        'api-key': env.QDRANT_API_KEY 
-      },
-      body: JSON.stringify({
-        vector: queryVector,
-        limit: 8,
-        with_payload: true
-      })
-    });
-
-    if (!qdrantRes.ok) {
-        throw new Error(`Error consultando Qdrant: ${qdrantRes.status} ${await qdrantRes.text()}`);
+    // --- DIAGNÓSTICO 1: WORKERS AI (EMBEDDINGS) ---
+    let queryVector;
+    try {
+      const embeddingResponse = await env.AI.run("@cf/baai/bge-large-en-v1.5", {
+        text: [question]
+      });
+      queryVector = embeddingResponse.data[0];
+    } catch (e) {
+      return jsonResponse(500, { success: false, error_details: "Fallo en Cloudflare AI: " + e.message });
     }
 
-    const qdrantData = await qdrantRes.json();
-    const matches = qdrantData.result;
+    // --- DIAGNÓSTICO 2: QDRANT (BÚSQUEDA) ---
+    let matches;
+    try {
+      const qdrantUrl = `${env.QDRANT_URL}/collections/building-regulations/points/search`;
+      const qdrantRes = await fetch(qdrantUrl, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json', 
+          'api-key': env.QDRANT_API_KEY 
+        },
+        body: JSON.stringify({
+          vector: queryVector,
+          limit: 8,
+          with_payload: true
+        })
+      });
+
+      if (!qdrantRes.ok) {
+        const errText = await qdrantRes.text();
+        return jsonResponse(500, { success: false, error_details: "Fallo en Qdrant: " + qdrantRes.status + " " + errText });
+      }
+      const qdrantData = await qdrantRes.json();
+      matches = qdrantData.result;
+    } catch (e) {
+      return jsonResponse(500, { success: false, error_details: "Fallo de red con Qdrant: " + e.message });
+    }
 
     if (!matches || matches.length === 0) {
       return jsonResponse(200, {
@@ -142,7 +141,6 @@ export async function onRequestPost(context) {
       });
     }
 
-    // 3. Construir el contexto para el LLM
     const sources = matches.map((hit, i) => ({
       id: i + 1,
       document: hit.payload.document || "UK Building Regulations",
@@ -156,33 +154,22 @@ export async function onRequestPost(context) {
       .map(s => `[SOURCE ${s.id}] ${s.document}\n${s.excerpt}`)
       .join("\n\n---\n\n");
 
-    // 4. Llamar al LLM (Llama 3.3 70B en Workers AI)
-    const aiResponse = await env.AI.run("@cf/meta/llama-3.3-70b-instruct", {
-      messages: [
-        { role: "system", content: ANALYST_INSTRUCTIONS },
-        { role: "user", content: `CONTEXT (indexed documents):\n\n${contextText}\n\nUSER QUESTION:\n${question}` }
-      ],
-      max_tokens: 2048
-    });
-
-    // 5. Parsear la respuesta del LLM
+    // --- DIAGNÓSTICO 3: LLAMA 3.3 70B (RESPUESTA) ---
     let parsed;
     try {
+      const aiResponse = await env.AI.run("@cf/meta/llama-3.3-70b-instruct", {
+        messages: [
+          { role: "system", content: ANALYST_INSTRUCTIONS },
+          { role: "user", content: `CONTEXT (indexed documents):\n\n${contextText}\n\nUSER QUESTION:\n${question}` }
+        ],
+        max_tokens: 2048
+      });
+
       const raw = aiResponse.response || "";
       const jsonMatch = raw.match(/\{[\s\S]*\}/);
       parsed = JSON.parse(jsonMatch ? jsonMatch[0] : raw);
-    } catch {
-      parsed = {
-        status: "analysis_complete",
-        overall_assessment: "requires_attention",
-        clarifying_questions: [],
-        technical_answer: aiResponse.response || "No answer generated.",
-        sources_used: sources.map(s => s.id),
-        gaps: [],
-        contradictions: [],
-        missing_data: [],
-        preliminary_clear_statement: "",
-      };
+    } catch (e) {
+      return jsonResponse(500, { success: false, error_details: "Fallo generando respuesta con Llama: " + e.message });
     }
 
     let overall = parsed.overall_assessment;
@@ -207,22 +194,17 @@ export async function onRequestPost(context) {
         missing_data: parsed.missing_data || [],
         preliminary_clear_statement:
           overall === "clear_preliminary"
-            ? parsed.preliminary_clear_statement ||
-              "Based on the indexed sources, this case appears clear and no gaps or contradictions have been detected. This is a preliminary observation only and requires the responsible architect's affirmation before any decision."
+            ? parsed.preliminary_clear_statement || "Based on the indexed sources, this case appears clear and no gaps or contradictions have been detected. This is a preliminary observation only and requires the responsible architect's affirmation before any decision."
             : null,
       },
       verdict: "PENDING_ARCHITECT_REVIEW",
       disclaimer: "Preliminary analysis. Does not replace validation by the responsible architect.",
-      module: "building-regulations",
-      jurisdiction: "England",
     });
 
   } catch (error) {
-    console.error("ERROR BACKEND:", error);
     return jsonResponse(500, {
       success: false,
-      answer: "DB+ Building Intelligence is temporarily unavailable.",
-      error: error instanceof Error ? error.message : "Unknown error",
+      error_details: "Error general del servidor: " + (error instanceof Error ? error.message : String(error))
     });
   }
 }
