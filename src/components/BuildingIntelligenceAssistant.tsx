@@ -87,8 +87,11 @@ const BuildingIntelligenceAssistant: React.FC = () => {
 
       const data = (await response.json()) as AnalysisResponse;
 
-      if (!response.ok || !data.success) {
-        throw new Error(`Request failed (HTTP ${response.status})`);
+            if (!response.ok || !data?.success) {
+        // Esto sacará a la luz el error real de Cloudflare
+        throw new Error(
+          data?.error_details || data?.error || data?.answer || `Request failed (HTTP ${response.status})`
+        );
       }
 
       setResult(data);
