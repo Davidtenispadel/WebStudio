@@ -102,13 +102,9 @@ export async function onRequestPost(context) {
     }
 
     // 1. Convertir la pregunta en vector usando Workers AI
-    const embeddingResponse = await env.AI.run("@cf/baai/bge-large-en-v1.5", {
+        const embeddingResponse = await env.AI.run("@cf/baai/bge-large-en-v1.5", {
       text: [question]
     });
-
-    if (!embeddingResponse.success) {
-        throw new Error("Error generando embedding de la pregunta");
-    }
 
     const queryVector = embeddingResponse.data[0];
 
