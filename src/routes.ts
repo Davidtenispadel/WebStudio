@@ -2,6 +2,7 @@ import { StudioSection } from './types';
 
 // Mapa: nombre de sección -> URL
 export const SECTION_TO_PATH: Record<string, string> = {
+  'Building Intelligence': '/building-intelligence', // 👈 AÑADIDO
   'Home Insight': '/home-insight',
   [StudioSection.PROJECT_JOURNEY]: '/project-journey',
   [StudioSection.ARCHITECTURE]: '/architecture',
