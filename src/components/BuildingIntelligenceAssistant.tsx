@@ -85,16 +85,27 @@ const BuildingIntelligenceAssistant: React.FC = () => {
         body: JSON.stringify({ question: trimmed }),
       });
 
-      const data = (await response.json()) as AnalysisResponse;
+      // 🛡️ BLINDAJE: Leemos el texto primero para evitar el error "Unexpected end of JSON input"
+      const rawText = await response.text();
+      let data: any = {};
 
-            if (!response.ok || !data?.success) {
-        // Esto sacará a la luz el error real de Cloudflare
+      if (rawText && rawText.trim() !== "") {
+        try {
+          data = JSON.parse(rawText);
+        } catch (e) {
+          throw new Error("El servidor devolvió un formato inválido (posiblemente un error interno de Cloudflare).");
+        }
+      } else {
+        throw new Error("El servidor devolvió una respuesta vacía. Posiblemente has agotado el límite gratuito de Cloudflare o el código del backend tiene un error.");
+      }
+
+      if (!response.ok || !data.success) {
         throw new Error(
-          data?.error_details || data?.error || data?.answer || `Request failed (HTTP ${response.status})`
+          data.error_details || data.error || data.answer || `Request failed (HTTP ${response.status})`
         );
       }
 
-      setResult(data);
+      setResult(data as AnalysisResponse);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");
     } finally {
