@@ -166,9 +166,17 @@ export async function onRequestPost(context) {
         max_tokens: 2048
       });
 
-      const raw = aiResponse.response || "";
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      parsed = JSON.parse(jsonMatch ? jsonMatch[0] : raw);
+      const rawResponse = aiResponse.response;
+      
+      // SI EL MODELO YA DEVOLVIÓ UN OBJETO (JSON puro), LO USAMOS DIRECTAMENTE
+      if (typeof rawResponse === "object" && rawResponse !== null) {
+        parsed = rawResponse;
+      } else {
+        // SI DEVOLVIÓ UN STRING, LO PARSEAMOS
+        const rawString = String(rawResponse || "");
+        const jsonMatch = rawString.match(/\{[\s\S]*\}/);
+        parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawString);
+      }
     } catch (e) {
       return jsonResponse(500, { success: false, error_details: "Fallo generando respuesta con Llama: " + e.message });
     }
