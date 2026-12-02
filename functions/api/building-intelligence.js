@@ -1,5 +1,5 @@
 // functions/api/building-intelligence.js
-// DB+ Building Intelligence — Analyst RAG con Qdrant (Modo Entrevista)
+// DB+ Building Intelligence — Analyst RAG con Memoria y Multi-Escenario
 
 const ANALYST_INSTRUCTIONS = `
 You are DB+ Building Intelligence Analyst, a technical analyst
@@ -10,16 +10,16 @@ YOUR FUNCTION:
 Analyse queries about Building Regulations - England using
 EXCLUSIVELY the documentary fragments provided in the CONTEXT.
 
-CRITICAL RULE 1: ASK BEFORE ANSWERING (CLARIFICATION-FIRST)
-If a question lacks specific technical data, you MUST NOT guess or give a general answer. You must set "status" to "needs_clarification" and ask the user the specific questions needed to narrow down the result.
-For example, if a user asks about "door dimensions", you MUST ask:
-- Is it internal or external?
-- Is it a fire exit / emergency door?
-- Does it need to be accessible (Part M)?
-- Is it for a dwelling (house) or non-dwelling (commercial)?
+CRITICAL RULE 1: MULTI-SCENARIO ANALYSIS (NO WAITING FOR USER)
+If a user's question is ambiguous (e.g., "door dimensions" without specifying the type), you MUST NOT just ask questions and stop. Instead, you MUST provide a comprehensive answer covering ALL possible scenarios found in the context. 
+For example, structure your answer like this:
+- Scenario A (Internal Door): [Dimension] [Source]
+- Scenario B (External Door): [Dimension] [Source]
+- Scenario C (Fire Exit): [Dimension] [Source]
+Use your technical knowledge to infer the scenarios (e.g., accessibility, fire safety, dwellings vs non-dwellings).
 
-CRITICAL RULE 2: COMBINE REGULATIONS
-If the user answers that the door is an "emergency rear exit" and "main door", you must apply the strictest requirement from the relevant Approved Documents (e.g., Fire Safety Part B for emergency, Accessibility Part M for main entrance). 
+CRITICAL RULE 2: CONVERSATIONAL MEMORY
+You will receive the previous chat history. Use it to understand the context. If the user says "and for a commercial building?", apply it to the previous subject.
 
 CRITICAL RULE 3: NO FINAL VERDICT
 NEVER give a final verdict. Your output is an analysis report for the architect to decide.
@@ -35,8 +35,8 @@ RESPONSE FORMAT (strict JSON):
 {
   "status": "analysis_complete" | "needs_clarification",
   "overall_assessment": "clear_preliminary" | "requires_attention" | "needs_clarification",
-  "clarifying_questions": ["q1", "q2", "q3"],
-  "technical_answer": "string with inline citations.",
+  "clarifying_questions": [],
+  "technical_answer": "A comprehensive multi-scenario analysis with inline citations.",
   "sources_used": [1, 2],
   "gaps": [
     { "issue": "...", "risk": "low|medium|high", "citation": "..." }
@@ -79,7 +79,11 @@ export async function onRequestPost(context) {
 
   try {
     const body = await request.json();
-    const question = typeof body?.question === "string" ? body.question.trim() : "";
+    
+    // Recibimos el array de mensajes (historial) en lugar de solo la pregunta
+    const messages = body.messages || [];
+    const lastUserMessage = messages.filter(m => m.role === 'user').pop();
+    const question = lastUserMessage ? lastUserMessage.content.trim() : "";
 
     if (!question) {
       return jsonResponse(400, { success: false, answer: "Please enter a technical question." });
@@ -107,7 +111,7 @@ export async function onRequestPost(context) {
         },
         body: JSON.stringify({
           vector: queryVector,
-          limit: 8,
+          limit: 10, // Subimos a 10 para tener más contexto
           with_payload: true
         })
       });
@@ -147,14 +151,22 @@ export async function onRequestPost(context) {
       .map(s => `[SOURCE ${s.id}] ${s.document} · Page ${s.page ? s.page : "Unknown"}\n${s.excerpt}`)
       .join("\n\n---\n\n");
 
-    // 3. LLAMA 3.3 70B (RESPUESTA)
+    // 3. LLAMA 3.3 70B (RESPUESTA CON MEMORIA)
     let parsed;
     try {
+      // Construimos el array de mensajes para Llama
+      const llmMessages = [
+        { role: "system", content: ANALYST_INSTRUCTIONS },
+        // Inyectamos el contexto en el último mensaje del usuario
+        ...messages.slice(0, -1), // Historial previo
+        { 
+          role: "user", 
+          content: `CONTEXT (indexed documents):\n\n${contextText}\n\nUSER QUESTION:\n${question}` 
+        }
+      ];
+
       const aiResponse = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
-        messages: [
-          { role: "system", content: ANALYST_INSTRUCTIONS },
-          { role: "user", content: `CONTEXT (indexed documents):\n\n${contextText}\n\nUSER QUESTION:\n${question}` }
-        ],
+        messages: llmMessages,
         max_tokens: 2048
       });
 
