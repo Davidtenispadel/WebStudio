@@ -145,14 +145,15 @@ export async function onRequestPost(context) {
     const sources = matches.map((hit, i) => ({
       id: i + 1,
       document: hit.payload.document || "UK Building Regulations",
-      section: "General",
-      page: null,
+      section: hit.payload.section || "General",
+      page: hit.payload.page || null, // 👈 AÑADIDO: Lee la página real
       excerpt: (hit.payload.text || "").slice(0, 1500),
       relevance_score: Number(hit.score.toFixed(3)),
     }));
 
     const contextText = sources
-      .map(s => `[SOURCE ${s.id}] ${s.document}\n${s.excerpt}`)
+      // 👇 MODIFICADO: Ahora le pasamos la página real a la IA en el texto
+      .map(s => `[SOURCE ${s.id}] ${s.document} · ${s.section} · Page ${s.page ? s.page : "Unknown"}\n${s.excerpt}`)
       .join("\n\n---\n\n");
 
     // --- 3. LLAMA 3.3 70B (RESPUESTA) ---
