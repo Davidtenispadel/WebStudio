@@ -158,7 +158,7 @@ export async function onRequestPost(context) {
     // --- DIAGNÓSTICO 3: LLAMA 3.3 70B (RESPUESTA) ---
     let parsed;
     try {
-      const aiResponse = await env.AI.run("@cf/meta/llama-3.3-70b-instruct", {
+      const aiResponse = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
         messages: [
           { role: "system", content: ANALYST_INSTRUCTIONS },
           { role: "user", content: `CONTEXT (indexed documents):\n\n${contextText}\n\nUSER QUESTION:\n${question}` }
