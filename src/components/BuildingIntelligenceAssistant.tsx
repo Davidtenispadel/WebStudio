@@ -1,12 +1,4 @@
 // src/components/BuildingIntelligenceAssistant.tsx
-// DB+ Building Intelligence — Analyst UI
-//
-// Three outcome states rendered distinctly:
-//   - needs_clarification → amber panel with questions
-//   - requires_attention  → full analysis with gaps + contradictions
-//   - clear_preliminary   → green panel: "preliminary clear, architect must affirm"
-//
-// In all three, a red "Architect verdict pending" footer is shown.
 
 import React, { useState } from "react";
 
@@ -93,10 +85,10 @@ const BuildingIntelligenceAssistant: React.FC = () => {
         try {
           data = JSON.parse(rawText);
         } catch (e) {
-          throw new Error("El servidor devolvió un formato inválido (posiblemente un error interno de Cloudflare).");
+          throw new Error("The server returned an invalid format (likely a Cloudflare internal error). Please check the backend logs.");
         }
       } else {
-        throw new Error("El servidor devolvió una respuesta vacía. Posiblemente has agotado el límite gratuito de Cloudflare o el código del backend tiene un error.");
+        throw new Error("The server returned an empty response. You may have reached the free tier limit, or there is a syntax error in your backend code.");
       }
 
       if (!response.ok || !data.success) {
