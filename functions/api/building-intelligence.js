@@ -1,6 +1,5 @@
-
 // functions/api/building-intelligence.js
-// DB+ Building Intelligence — Analyst RAG con Qdrant (Modo Diagnóstico)
+// DB+ Building Intelligence — Analyst RAG con Qdrant (English Response)
 
 const ANALYST_INSTRUCTIONS = `
 You are DB+ Building Intelligence Analyst, a technical analyst
@@ -33,6 +32,8 @@ GOLDEN RULES:
    from the indexed sources — BUT you must frame it as a
    PRELIMINARY OBSERVATION, never as a verdict.
    Set "overall_assessment" to "clear_preliminary" in this case.
+
+LANGUAGE: Always respond in English.
 
 RESPONSE FORMAT (strict JSON):
 {
@@ -92,7 +93,7 @@ export async function onRequestPost(context) {
       return jsonResponse(400, { success: false, answer: "Please enter a technical question." });
     }
 
-    // --- DIAGNÓSTICO 1: WORKERS AI (EMBEDDINGS) ---
+    // --- 1. WORKERS AI (EMBEDDINGS) ---
     let queryVector;
     try {
       const embeddingResponse = await env.AI.run("@cf/baai/bge-large-en-v1.5", {
@@ -103,11 +104,10 @@ export async function onRequestPost(context) {
       return jsonResponse(500, { success: false, error_details: "Fallo en Cloudflare AI: " + e.message });
     }
 
-    // --- DIAGNÓSTICO 2: QDRANT (BÚSQUEDA) ---
+    // --- 2. QDRANT (BÚSQUEDA) ---
     let matches;
     try {
-      const qdrantUrl = `${env.QDRANT_URL}/collections/building-regulations/points/search`;
-      const qdrantRes = await fetch(qdrantUrl, {
+      const qdrantRes = await fetch(`${env.QDRANT_URL}/collections/building-regulations/points/search`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json', 
@@ -155,7 +155,7 @@ export async function onRequestPost(context) {
       .map(s => `[SOURCE ${s.id}] ${s.document}\n${s.excerpt}`)
       .join("\n\n---\n\n");
 
-    // --- DIAGNÓSTICO 3: LLAMA 3.3 70B (RESPUESTA) ---
+    // --- 3. LLAMA 3.3 70B (RESPUESTA) ---
     let parsed;
     try {
       const aiResponse = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
@@ -166,14 +166,15 @@ export async function onRequestPost(context) {
         max_tokens: 2048
       });
 
-      const rawResponse = aiResponse.response;
+      // 🛡️ PARSER BLINDADO: Evita el error raw.match
+      let raw = aiResponse.response;
       
-      // SI EL MODELO YA DEVOLVIÓ UN OBJETO (JSON puro), LO USAMOS DIRECTAMENTE
-      if (typeof rawResponse === "object" && rawResponse !== null) {
-        parsed = rawResponse;
+      if (typeof raw === "object" && raw !== null) {
+        parsed = raw; 
       } else {
-        // SI DEVOLVIÓ UN STRING, LO PARSEAMOS
-        const rawString = String(rawResponse || "");
+        let rawString = String(raw || "");
+        // Eliminamos posibles bloques de markdown ```json
+        rawString = rawString.replace(/```json/g, "").replace(/```/g, "").trim();
         const jsonMatch = rawString.match(/\{[\s\S]*\}/);
         parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawString);
       }
