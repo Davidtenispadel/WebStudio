@@ -1,5 +1,5 @@
 // functions/api/building-intelligence.js
-// DB+ Building Intelligence — Analyst RAG con Memoria y Multi-Escenario
+// DB+ Building Intelligence — Analyst RAG (Multi-Scenario & History)
 
 const ANALYST_INSTRUCTIONS = `
 You are DB+ Building Intelligence Analyst, a technical analyst
@@ -87,7 +87,7 @@ export async function onRequestPost(context) {
       question = lastUserMessage ? lastUserMessage.content.trim() : "";
     } else if (typeof body.question === 'string') {
       question = body.question.trim();
-    
+    }
 
     if (!question) {
       return jsonResponse(400, { success: false, answer: "Please enter a technical question." });
@@ -115,7 +115,7 @@ export async function onRequestPost(context) {
         },
         body: JSON.stringify({
           vector: queryVector,
-          limit: 10, // Subimos a 10 para tener más contexto
+          limit: 10,
           with_payload: true
         })
       });
@@ -155,19 +155,23 @@ export async function onRequestPost(context) {
       .map(s => `[SOURCE ${s.id}] ${s.document} · Page ${s.page ? s.page : "Unknown"}\n${s.excerpt}`)
       .join("\n\n---\n\n");
 
-    // 3. LLAMA 3.3 70B (RESPUESTA CON MEMORIA)
+    // 3. LLAMA 3.3 70B (RESPUESTA)
     let parsed;
     try {
-      // Construimos el array de mensajes para Llama
       const llmMessages = [
-        { role: "system", content: ANALYST_INSTRUCTIONS },
-        // Inyectamos el contexto en el último mensaje del usuario
-        ...messages.slice(0, -1), // Historial previo
-        { 
-          role: "user", 
-          content: `CONTEXT (indexed documents):\n\n${contextText}\n\nUSER QUESTION:\n${question}` 
-        }
+        { role: "system", content: ANALYST_INSTRUCTIONS }
       ];
+      
+      // Añadir historial si existe
+      if (body.messages && Array.isArray(body.messages)) {
+         llmMessages.push(...body.messages.slice(0, -1));
+      }
+
+      // Añadir el mensaje actual con el contexto inyectado
+      llmMessages.push({ 
+        role: "user", 
+        content: `CONTEXT (indexed documents):\n\n${contextText}\n\nUSER QUESTION:\n${question}` 
+      });
 
       const aiResponse = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
         messages: llmMessages,
