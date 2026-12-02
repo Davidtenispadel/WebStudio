@@ -80,10 +80,14 @@ export async function onRequestPost(context) {
   try {
     const body = await request.json();
     
-    // Recibimos el array de mensajes (historial) en lugar de solo la pregunta
-    const messages = body.messages || [];
-    const lastUserMessage = messages.filter(m => m.role === 'user').pop();
-    const question = lastUserMessage ? lastUserMessage.content.trim() : "";
+    // Acepta tanto el formato nuevo (messages) como el antiguo (question)
+    let question = "";
+    if (body.messages && Array.isArray(body.messages)) {
+      const lastUserMessage = body.messages.filter(m => m.role === 'user').pop();
+      question = lastUserMessage ? lastUserMessage.content.trim() : "";
+    } else if (typeof body.question === 'string') {
+      question = body.question.trim();
+    
 
     if (!question) {
       return jsonResponse(400, { success: false, answer: "Please enter a technical question." });
