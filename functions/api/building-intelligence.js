@@ -1,5 +1,5 @@
 // functions/api/building-intelligence.js
-// DB+ Building Intelligence — Analyst RAG con Qdrant (English Response)
+// DB+ Building Intelligence — Analyst RAG con Qdrant (Modo Entrevista)
 
 const ANALYST_INSTRUCTIONS = `
 You are DB+ Building Intelligence Analyst, a technical analyst
@@ -26,17 +26,7 @@ NEVER give a final verdict. Your output is an analysis report for the architect 
 EVERY technical statement must be followed by a citation in the format: [SOURCE X · Page Y].
 
 CRITICAL RULE 4: IF NO GAPS ARE DETECTED
-IF AND ONLY IF:
-  - no gaps are detected,
-  - no contradictions exist,
-  - all required data is present in the user's question,
-THEN you must explicitly state that the case appears CLEAR from the indexed sources. Use wording such as: "Based on the indexed sources, this case appears clear and no gaps or contradictions have been detected. This is a preliminary observation only and requires the responsible architect's affirmation."
-Set "overall_assessment" to "clear_preliminary" in this case.
-
-DETERMINING overall_assessment:
-- "needs_clarification" → when status is needs_clarification
-- "requires_attention"   → when gaps OR contradictions exist
-- "clear_preliminary"    → when gaps AND contradictions are empty AND data is sufficient
+IF AND ONLY IF no gaps are detected, no contradictions exist, and all data is present, THEN state the case appears CLEAR. Set "overall_assessment" to "clear_preliminary".
 
 LANGUAGE RULE: 
 Always respond in English by default. However, if the USER QUESTION is written in another language, you MUST respond in that same language.
@@ -46,22 +36,25 @@ RESPONSE FORMAT (strict JSON):
   "status": "analysis_complete" | "needs_clarification",
   "overall_assessment": "clear_preliminary" | "requires_attention" | "needs_clarification",
   "clarifying_questions": ["q1", "q2", "q3"],
-  "technical_answer": "string with inline citations. Leave empty if needs_clarification.",
-  "sources_used": [numbers of the source IDs referenced],
+  "technical_answer": "string with inline citations.",
+  "sources_used": [1, 2],
   "gaps": [
     { "issue": "...", "risk": "low|medium|high", "citation": "..." }
   ],
   "contradictions": [
-    {
-      "between": ["cite1", "cite2"],
-      "description": "...",
-      "resolution_needed": "..."
-    }
+    { "between": ["cite1", "cite2"], "description": "...", "resolution_needed": "..." }
   ],
   "missing_data": ["datum1", "datum2"],
-  "preliminary_clear_statement": "string, ONLY present when overall_assessment is clear_preliminary"
+  "preliminary_clear_statement": "string, ONLY present when clear_preliminary"
 }
 `;
+
+const CORS_HEADERS = {
+  "Content-Type": "application/json",
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
 
 function jsonResponse(status, payload) {
   return new Response(JSON.stringify(payload), {
@@ -92,7 +85,7 @@ export async function onRequestPost(context) {
       return jsonResponse(400, { success: false, answer: "Please enter a technical question." });
     }
 
-    // --- 1. WORKERS AI (EMBEDDINGS) ---
+    // 1. WORKERS AI (EMBEDDINGS)
     let queryVector;
     try {
       const embeddingResponse = await env.AI.run("@cf/baai/bge-large-en-v1.5", {
@@ -103,7 +96,7 @@ export async function onRequestPost(context) {
       return jsonResponse(500, { success: false, error_details: "Fallo en Cloudflare AI: " + e.message });
     }
 
-    // --- 2. QDRANT (BÚSQUEDA) ---
+    // 2. QDRANT (BÚSQUEDA)
     let matches;
     try {
       const qdrantRes = await fetch(`${env.QDRANT_URL}/collections/building-regulations/points/search`, {
@@ -145,17 +138,16 @@ export async function onRequestPost(context) {
       id: i + 1,
       document: hit.payload.document || "UK Building Regulations",
       section: hit.payload.section || "General",
-      page: hit.payload.page || null, // 👈 AÑADIDO: Lee la página real
+      page: hit.payload.page || null,
       excerpt: (hit.payload.text || "").slice(0, 1500),
       relevance_score: Number(hit.score.toFixed(3)),
     }));
 
     const contextText = sources
-      // 👇 MODIFICADO: Ahora le pasamos la página real a la IA en el texto
-      .map(s => `[SOURCE ${s.id}] ${s.document} · ${s.section} · Page ${s.page ? s.page : "Unknown"}\n${s.excerpt}`)
+      .map(s => `[SOURCE ${s.id}] ${s.document} · Page ${s.page ? s.page : "Unknown"}\n${s.excerpt}`)
       .join("\n\n---\n\n");
 
-    // --- 3. LLAMA 3.3 70B (RESPUESTA) ---
+    // 3. LLAMA 3.3 70B (RESPUESTA)
     let parsed;
     try {
       const aiResponse = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
@@ -166,14 +158,12 @@ export async function onRequestPost(context) {
         max_tokens: 2048
       });
 
-      // 🛡️ PARSER BLINDADO: Evita el error raw.match
       let raw = aiResponse.response;
       
       if (typeof raw === "object" && raw !== null) {
         parsed = raw; 
       } else {
         let rawString = String(raw || "");
-        // Eliminamos posibles bloques de markdown ```json
         rawString = rawString.replace(/```json/g, "").replace(/```/g, "").trim();
         const jsonMatch = rawString.match(/\{[\s\S]*\}/);
         parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawString);
