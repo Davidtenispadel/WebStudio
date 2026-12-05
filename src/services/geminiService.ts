@@ -1,34 +1,62 @@
-import { GoogleGenAI } from "@google/genai";
+// src/services/geminiService.ts
+// DB+ Assistant powered by Building Intelligence API
 
-let aiInstance: GoogleGenAI | null = null;
-
-const getAI = () => {
-  if (!aiInstance) {
-    const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-    if (!apiKey) {
-      console.warn("Gemini API Key not found. AI Assistant will be unavailable.");
-      return null;
-    }
-    aiInstance = new GoogleGenAI({ apiKey });
-  }
-  return aiInstance;
-};
-
-export const askStudioAssistant = async (question: string) => {
+export const askStudioAssistant = async (
+  question: string
+): Promise<string> => {
   try {
-    const ai = getAI();
-    if (!ai) return "Our studio is currently focused on redefining the boundaries of spatial experience.";
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-1.5-flash',
-      contents: question,
-      config: {
-        systemInstruction: "You are the AI assistant for DB+, a world-class architectural and design studio. You speak with elegance, brevity, and deep architectural knowledge.",
-      }
+    const response = await fetch("/api/building-intelligence", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        question,
+      }),
     });
-    return response.text;
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(
+        data.error_details ||
+        data.error ||
+        "Failed to generate response"
+      );
+    }
+
+    // No evidence found
+    if (
+      data.analysis?.technical_answer ===
+      "NO VERIFIED REFERENCE FOUND"
+    ) {
+      return "No verified reference found in the Building Regulations database.";
+    }
+
+    // Main analysis answer
+    if (data.analysis?.technical_answer) {
+      return data.analysis.technical_answer;
+    }
+
+    // Clarification workflow
+    if (
+      Array.isArray(data.clarifying_questions) &&
+      data.clarifying_questions.length > 0
+    ) {
+      return data.clarifying_questions.join("\n");
+    }
+
+    return "No response available.";
+
   } catch (error) {
-    console.error("Gemini Error:", error);
-    return "Our studio is currently focused on redefining the boundaries of spatial experience.";
+    console.error(
+      "Building Intelligence Error:",
+      error
+    );
+
+    return (
+      "The Building Intelligence service is currently unavailable. " +
+      "Please try again in a few moments."
+    );
   }
 };
