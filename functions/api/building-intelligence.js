@@ -1,233 +1,175 @@
-// functions/api/building-intelligence.js
-// DB+ Building Intelligence — Analyst RAG con Qdrant + Google Gemini (Free)
+// DB+ Building Intelligence — Qdrant + Gemini (multi-query + verificación de citas)
+const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
+const EMBED_MODEL = 'gemini-embedding-001';
+const DIM = 768; // debe coincidir con el índice (ingest.py)
+const ALLOWED = ['https://dbsdesigner.com', 'https://www.dbsdesigner.com'];
 
-const ANALYST_INSTRUCTIONS = `
-You are DB+ Building Intelligence Analyst, a technical analyst
-working FOR the responsible architect (David Bonilla), not
-replacing them.
+const EXPAND_INSTRUCTIONS = `Turn the user's question about Building Regulations (England)
+into up to 6 short search queries. Each query must target a DIFFERENT scenario, building type,
+room type, dimension or Approved Document that could change the answer. Do NOT answer the
+question. Return JSON only: {"queries":["...","..."]}`;
 
-YOUR FUNCTION:
-Analyse queries about Building Regulations - England using
-EXCLUSIVELY the documentary fragments provided in the CONTEXT.
+const ANALYST_INSTRUCTIONS = `You are DB+ Building Intelligence Analyst, assisting the responsible
+architect (David Bonilla). Use ONLY the CONTEXT. Never use outside knowledge.
 
-CRITICAL RULE 1: EXHAUSTIVE MULTI-SCENARIO MATRIX (DO NOT BE LAZY)
-If a user asks a general question (e.g., "door dimensions", "bathroom sizes"), you MUST NOT give just one answer. You MUST create a structured markdown list covering ALL possible scenarios. 
-Example for doors:
-- **Main Entrance Door:** [Requirement] [Source]
-- **Internal Habitable Room Door:** [Requirement] [Source]
-- **Bathroom/WC Door:** [Requirement] [Source]
-- **Fire/Emergency Exit Door:** [Requirement] [Source]
-- **Rear Garden/Patio Door:** [Requirement] [Source]
-If the provided CONTEXT does not contain the exact dimension for one of these, you MUST write: "Not specified in retrieved context."
+1. Build "scenarios": one row for EVERY distinct scenario in the CONTEXT that could apply to the
+   question (e.g. each door type, room type, building type, Approved Document). If the question is
+   vague, cover all of them so the client sees every possible answer.
+2. Each row needs: scenario, applies_when (the project detail that selects this row), requirement
+   (copy numbers exactly as written), source_id, and quote = text copied VERBATIM from that
+   source (max 40 words). No verbatim quote = no row.
+3. "not_found": scenarios that normally matter for this question but are NOT in the CONTEXT.
+   Name the scenario only. NEVER give a value for them.
+4. "decision_questions": the questions the client must answer to know which rows apply.
+5. "contradictions": conflicting requirements between sources, if any.
+6. No final verdict. Reply in the language of the question (English by default).
 
-CRITICAL RULE 2: STRICT NO-HALLUCINATION
-Do NOT use your pre-trained knowledge. If a dimension, page number, or rule is NOT explicitly written in the CONTEXT, you must state that it is missing. Do not invent page numbers.
+Return JSON only:
+{"overall_assessment":"requires_attention",
+ "summary":"2-3 sentence overview",
+ "scenarios":[{"scenario":"","applies_when":"","requirement":"","source_id":1,"quote":""}],
+ "not_found":[""],"decision_questions":[""],"contradictions":[""]}`;
 
-CRITICAL RULE 3: INTERVIEW THE CLIENT (MISSING DATA)
-Act as an interrogator. Based on the user's question, list ALL the specific questions an architect would need to ask the client to finalize the design. Put these in the "missing_data" array.
-
-CRITICAL RULE 4: NO FINAL VERDICT
-NEVER give a final verdict. Your output is an analysis report for the architect to decide.
-
-LANGUAGE RULE: 
-Always respond in English by default. However, if the USER QUESTION is written in another language, you MUST respond in that same language.
-
-RESPONSE FORMAT (strict JSON):
-{
-  "status": "analysis_complete",
-  "overall_assessment": "requires_attention",
-  "clarifying_questions": [],
-  "technical_answer": "A comprehensive, structured markdown text with ALL scenarios.",
-  "sources_used": [1, 2],
-  "gaps": [ { "issue": "...", "risk": "low|medium|high", "citation": "Missing from context" } ],
-  "contradictions": [],
-  "missing_data": ["Question 1 for client...", "Question 2 for client..."],
-  "preliminary_clear_statement": null
-}
-`;
-
-const CORS_HEADERS = {
-  "Content-Type": "application/json",
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+const cors = (req) => {
+  const o = req.headers.get('Origin');
+  return {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': ALLOWED.includes(o) ? o : ALLOWED[0],
+    Vary: 'Origin',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+  };
 };
 
-function jsonResponse(status, payload) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: CORS_HEADERS,
-  });
+export async function onRequestOptions({ request }) {
+  return new Response(null, { status: 204, headers: cors(request) });
 }
 
-export async function onRequestOptions() {
-  return new Response(null, {
-    status: 204,
-    headers: {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
-    },
-  });
-}
-
-async function getGeminiEmbedding(apiKey, text) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${apiKey}`;
-  const res = await fetch(url, {
+const gem = (env, path, body) =>
+  fetch(`${GEMINI}/${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: "models/text-embedding-004",
-      content: { parts: [{ text: text }] }
-    })
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+    body: JSON.stringify(body),
   });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Gemini Embedding API failed: ${res.status} ${err}`);
-  }
-  const data = await res.json();
-  
-  // Qdrant requires 1024 dimensions based on our previous setup
-  const values = data.embedding.values;
-  while (values.length < 1024) { values.push(0); }
-  return values.slice(0, 1024); 
+
+const l2 = (v) => { const n = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1; return v.map((x) => x / n); };
+const squash = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+async function geminiJson(env, system, user, maxTokens) {
+  const r = await gem(env, `models/${env.GEMINI_MODEL}:generateContent`, {
+    system_instruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ text: user }] }],
+    generationConfig: { temperature: 0.1, maxOutputTokens: maxTokens, responseMimeType: 'application/json' },
+  });
+  if (r.status === 429) { const e = new Error('rate'); e.rate = true; throw e; }
+  if (!r.ok) throw new Error(`Gemini ${r.status} ${await r.text()}`);
+  const d = await r.json();
+  return JSON.parse(d.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
 }
 
-export async function onRequestPost(context) {
-  const { request, env } = context;
-
+async function expandQuery(env, question) {
   try {
-    // Check for missing API Key first
-    if (!env.GEMINI_API_KEY) {
-      return jsonResponse(500, { success: false, error_details: "Configuration Error: GEMINI_API_KEY is missing in Cloudflare settings." });
+    const { queries } = await geminiJson(env, EXPAND_INSTRUCTIONS, question, 1024);
+    const extra = Array.isArray(queries) ? queries.filter((q) => typeof q === 'string') : [];
+    return [question, ...extra].slice(0, 7);
+  } catch (e) {
+    if (e.rate) throw e;
+    return [question]; // si falla la expansión, seguimos con la pregunta original
+  }
+}
+
+async function embedQueries(env, texts) {
+  const r = await gem(env, `models/${EMBED_MODEL}:batchEmbedContents`, {
+    requests: texts.map((t) => ({
+      model: `models/${EMBED_MODEL}`,
+      content: { parts: [{ text: t }] },
+      taskType: 'RETRIEVAL_QUERY',
+      outputDimensionality: DIM,
+    })),
+  });
+  if (r.status === 429) { const e = new Error('rate'); e.rate = true; throw e; }
+  if (!r.ok) throw new Error(`Embedding ${r.status} ${await r.text()}`);
+  return (await r.json()).embeddings.map((e) => l2(e.values));
+}
+
+async function retrieve(env, vectors) {
+  const col = env.QDRANT_COLLECTION || 'building-regulations-v2';
+  const r = await fetch(`${env.QDRANT_URL}/collections/${col}/points/search/batch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'api-key': env.QDRANT_API_KEY },
+    body: JSON.stringify({ searches: vectors.map((v) => ({ vector: v, limit: 5, with_payload: true })) }),
+  });
+  if (!r.ok) throw new Error(`Qdrant ${r.status} ${await r.text()}`);
+  const best = new Map();
+  for (const hits of (await r.json()).result || [])
+    for (const h of hits) {
+      const p = best.get(h.id);
+      if (!p || h.score > p.score) best.set(h.id, h);
     }
+  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 20).map((h, i) => ({
+    id: i + 1, document: h.payload.document, page: h.payload.page,
+    text: h.payload.text || '', score: +h.score.toFixed(3),
+  }));
+}
 
-    const body = await request.json();
-    const question = typeof body?.question === "string" ? body.question.trim() : "";
+async function limited(env, ip) {
+  if (!env.RATE) return false; // KV opcional
+  const key = `rl:${ip}:${Math.floor(Date.now() / 3600000)}`;
+  const n = parseInt((await env.RATE.get(key)) || '0', 10);
+  if (n >= 15) return true;
+  await env.RATE.put(key, String(n + 1), { expirationTtl: 3700 });
+  return false;
+}
 
-    if (!question) {
-      return jsonResponse(400, { success: false, answer: "Please enter a technical question." });
+export async function onRequestPost({ request, env }) {
+  const headers = cors(request);
+  const reply = (status, payload) => new Response(JSON.stringify(payload), { status, headers });
+  try {
+    for (const k of ['GEMINI_API_KEY', 'GEMINI_MODEL', 'QDRANT_URL', 'QDRANT_API_KEY'])
+      if (!env[k]) return reply(500, { success: false, error: `Server configuration error (${k}).` });
+
+    if (await limited(env, request.headers.get('CF-Connecting-IP') || 'x'))
+      return reply(429, { success: false, error: 'Too many questions. Please try again later.' });
+
+    const body = await request.json().catch(() => ({}));
+    const question = typeof body.question === 'string' ? body.question.trim().slice(0, 500) : '';
+    if (!question) return reply(400, { success: false, error: 'Please enter a question.' });
+
+    const queries = await expandQuery(env, question);
+    const sources = await retrieve(env, await embedQueries(env, queries));
+    if (!sources.length)
+      return reply(200, { success: true, status: 'no_sources', scenarios: [],
+        message: 'No relevant documents found in the indexed library.' });
+
+    const context = sources.map((s) => `[SOURCE ${s.id}] ${s.document} · p.${s.page}\n${s.text}`).join('\n\n---\n\n');
+    const parsed = await geminiJson(env, ANALYST_INSTRUCTIONS,
+      `CONTEXT:\n\n${context}\n\nUSER QUESTION:\n${question}`, 8192);
+
+    // Verificación en código: la cita debe existir literalmente en la fuente
+    const verified = [], rejected = [];
+    for (const row of parsed.scenarios || []) {
+      const s = sources.find((x) => x.id === row.source_id);
+      (s && row.quote && squash(s.text).includes(squash(row.quote)) ? verified : rejected)
+        .push({ ...row, document: s?.document, page: s?.page });
     }
+    const cited = new Set(verified.map((r) => r.source_id));
 
-    let queryVector;
-    try {
-      queryVector = await getGeminiEmbedding(env.GEMINI_API_KEY, question);
-    } catch (e) {
-      return jsonResponse(500, { success: false, error_details: e.message });
-    }
-
-    let matches;
-    try {
-      const qdrantRes = await fetch(`${env.QDRANT_URL}/collections/building-regulations/points/search`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json', 
-          'api-key': env.QDRANT_API_KEY 
-        },
-        body: JSON.stringify({
-          vector: queryVector,
-          limit: 10,
-          with_payload: true
-        })
-      });
-
-      if (!qdrantRes.ok) {
-        const errText = await qdrantRes.text();
-        return jsonResponse(500, { success: false, error_details: "Qdrant Error: " + qdrantRes.status + " " + errText });
-      }
-      const qdrantData = await qdrantRes.json();
-      matches = qdrantData.result;
-    } catch (e) {
-      return jsonResponse(500, { success: false, error_details: "Qdrant Network Error: " + e.message });
-    }
-
-    if (!matches || matches.length === 0) {
-      return jsonResponse(200, {
-        success: true,
-        status: "needs_clarification",
-        overall_assessment: "needs_clarification",
-        clarifying_questions: ["I could not find any indexed document relevant to your question. Could you rephrase it?"],
-        analysis: null,
-        verdict: "PENDING_ARCHITECT_REVIEW",
-        disclaimer: "No relevant sources found in the indexed library.",
-      });
-    }
-
-    const sources = matches.map((hit, i) => ({
-      id: i + 1,
-      document: hit.payload.document || "UK Building Regulations",
-      section: hit.payload.section || "General",
-      page: hit.payload.page || null,
-      excerpt: (hit.payload.text || "").slice(0, 1500),
-      relevance_score: Number(hit.score.toFixed(3)),
-    }));
-
-    const contextText = sources
-      .map(s => `[SOURCE ${s.id}] ${s.document} · Page ${s.page ? s.page : "Unknown"}\n${s.excerpt}`)
-      .join("\n\n---\n\n");
-
-    let rawResponse;
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${env.GEMINI_API_KEY}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: ANALYST_INSTRUCTIONS }] },
-          contents: [{ role: "user", parts: [{ text: `CONTEXT:\n\n${contextText}\n\nUSER QUESTION:\n${question}` }] }],
-          generationConfig: { 
-            temperature: 0.1, 
-            maxOutputTokens: 2048,
-            responseMimeType: "application/json"
-          }
-        })
-      });
-      
-      if (!res.ok) {
-        const err = await res.text();
-        throw new Error(`Gemini Generation API failed: ${res.status} ${err}`);
-      }
-      const data = await res.json();
-      rawResponse = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    } catch (e) {
-      return jsonResponse(500, { success: false, error_details: e.message });
-    }
-
-    let parsed;
-    try {
-      parsed = JSON.parse(rawResponse);
-    } catch {
-      parsed = {
-        status: "analysis_complete",
-        overall_assessment: "requires_attention",
-        technical_answer: rawResponse || "No answer generated.",
-        sources_used: sources.map(s => s.id),
-        gaps: [], contradictions: [], missing_data: []
-      };
-    }
-
-    return jsonResponse(200, {
-      success: true,
-      status: parsed.status || "analysis_complete",
-      overall_assessment: parsed.overall_assessment || "requires_attention",
-      clarifying_questions: parsed.clarifying_questions || [],
-      analysis: {
-        technical_answer: parsed.technical_answer || "",
-        sources: sources,
-        sources_used: parsed.sources_used || [],
-        gaps: parsed.gaps || [],
-        contradictions: parsed.contradictions || [],
-        missing_data: parsed.missing_data || [],
-        preliminary_clear_statement: parsed.preliminary_clear_statement || null,
-      },
-      verdict: "PENDING_ARCHITECT_REVIEW",
-      disclaimer: "Preliminary analysis. Does not replace validation by the responsible architect.",
+    return reply(200, {
+      success: true, status: 'analysis_complete',
+      overall_assessment: parsed.overall_assessment || 'requires_attention',
+      summary: parsed.summary || '',
+      scenarios: verified,
+      rejected_count: rejected.length,
+      not_found: parsed.not_found || [],
+      decision_questions: parsed.decision_questions || [],
+      contradictions: parsed.contradictions || [],
+      sources: sources.filter((s) => cited.has(s.id)).map(({ id, document, page, text }) => ({ id, document, page, excerpt: text })),
+      searched_scenarios: queries.slice(1),
+      verdict: 'PENDING_ARCHITECT_REVIEW',
+      disclaimer: 'Preliminary information only. It does not replace the advice of the responsible architect or the official documents.',
     });
-
-  } catch (error) {
-    return jsonResponse(500, {
-      success: false,
-      error_details: "General Server Error: " + (error instanceof Error ? error.message : String(error))
-    });
+  } catch (e) {
+    if (e.rate) return reply(429, { success: false, error: 'The service is busy. Please try again in a minute.' });
+    return reply(500, { success: false, error: 'Something went wrong. Please try again.' });
   }
 }
