@@ -1,23 +1,53 @@
 import React, { useRef, useState, useEffect } from "react";
 
 const API_ENDPOINT = "/api/building-intelligence";
+const MAX_LEN = 500;
 
-type Scenario = { scenario: string; applies_when: string; requirement: string; source_id: number; quote: string; document?: string; page?: number | null; };
-type Source = { id: number; document: string; page: number | null; excerpt: string; };
-type AnalysisResponse = { success: boolean; status: string; summary?: string; scenarios: Scenario[]; not_found?: string[]; decision_questions?: string[]; contradictions?: string[]; sources?: Source[]; disclaimer?: string; };
-type ChatMessage = { role: "user"; text: string } | { role: "assistant"; data: AnalysisResponse };
+type Scenario = {
+  scenario: string;
+  applies_when: string;
+  requirement: string;
+  source_id: number;
+  quote: string;
+  document?: string;
+  page?: number | null;
+};
+type AnalysisResponse = {
+  success: boolean;
+  status: string;
+  summary?: string;
+  scenarios: Scenario[];
+  rejected_count?: number;
+  not_found?: string[];
+  decision_questions?: string[];
+  contradictions?: string[];
+  message?: string;
+  disclaimer?: string;
+};
+type ChatMessage =
+  | { role: "user"; text: string }
+  | { role: "assistant"; data: AnalysisResponse };
 
-const FRIENDLY_ERROR = "The service is temporarily unavailable.";
+const FRIENDLY_ERROR =
+  "The service is temporarily unavailable. Please try again later or contact us directly.";
+
+// El texto viene de un modelo y de PDF: se muestra SIEMPRE como texto plano (React lo escapa).
+// Nunca uses dangerouslySetInnerHTML con estos datos: permitiría inyectar HTML/JS en tu web.
+const plain = (t: unknown) =>
+  String(t ?? "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/\*\*/g, "")
+    .trim();
 
 const BuildingIntelligenceAssistant: React.FC = () => {
   const [question, setQuestion] = useState("");
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    scrollRef.current?.scrollIntoView({ behavior: "smooth" });
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [history, loading]);
 
   const ask = async () => {
@@ -27,87 +57,130 @@ const BuildingIntelligenceAssistant: React.FC = () => {
     setLoading(true);
     setError(null);
 
-    const newHistory = [...history, { role: "user", text: trimmed } as ChatMessage];
+    // Contexto: SOLO los mensajes anteriores (la pregunta actual va aparte)
+    const context = history.slice(-4).map((m) => ({
+      role: m.role,
+      content: m.role === "user" ? m.text : m.data.summary || "Analysis provided.",
+    }));
+
+    const newHistory: ChatMessage[] = [...history, { role: "user", text: trimmed }];
     setHistory(newHistory);
     setQuestion("");
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 100000);
 
     try {
       const response = await fetch(API_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          question: trimmed,
-          // 👇 LA MAGIA: Solo enviamos las últimas 3 interacciones y resumidas 👇
-          history: newHistory.slice(-3).map(m => ({ 
-            role: m.role, 
-            content: m.role === 'user' ? m.text : (m.data.summary || "Detailed analysis provided.") 
-          }))
-        }),
+        body: JSON.stringify({ question: trimmed, history: context }),
+        signal: ctrl.signal,
       });
 
       const rawText = await response.text();
       let data: any = null;
-      try { data = rawText ? JSON.parse(rawText) : null; } catch { data = null; }
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
+      }
 
-      if (!data) throw new Error("The server returned an invalid response. Check your tunnel and PC_URL.");
+      if (!data) {
+        console.error("Building Intelligence: invalid response", response.status, rawText.slice(0, 200));
+        throw new Error(FRIENDLY_ERROR);
+      }
       if (!response.ok || !data.success) throw new Error(data.error || FRIENDLY_ERROR);
 
       setHistory([...newHistory, { role: "assistant", data: data as AnalysisResponse }]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : FRIENDLY_ERROR);
+      if ((err as Error).name === "AbortError") setError("The search took too long. Please try a shorter question.");
+      else setError(err instanceof Error ? err.message : FRIENDLY_ERROR);
     } finally {
+      clearTimeout(timer);
       setLoading(false);
     }
   };
 
   return (
     <div className="bg-[#111] text-white rounded-3xl p-4 md:p-8 shadow-2xl border border-white/10 flex flex-col h-[800px]">
-      <div className="mb-4">
-        <h2 className="text-2xl md:text-4xl font-light mb-2">DB+ Analyst Chat</h2>
-        <p className="text-white/60 text-sm">Every answer provides a comprehensive, multi-scenario regulatory report.</p>
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-2xl md:text-4xl font-light mb-2">DB+ Analyst Chat</h2>
+          <p className="text-white/70 text-sm">
+            Building Regulations (England). Preliminary information, not a review by an architect.
+          </p>
+        </div>
+        {history.length > 0 && !loading && (
+          <button
+            onClick={() => {
+              setHistory([]);
+              setError(null);
+            }}
+            className="shrink-0 text-sm text-white/70 hover:text-white border border-white/20 rounded-full px-4 py-1.5"
+          >
+            New conversation
+          </button>
+        )}
       </div>
 
-      <div className="flex-1 overflow-y-auto pr-4 space-y-8 custom-scroll mb-4">
+      <div className="flex-1 overflow-y-auto pr-4 space-y-8 custom-scroll mb-4" aria-live="polite">
         {history.length === 0 && (
-          <div className="text-center text-white/40 mt-10">
-            <p>Ask about building regulations (e.g. "minimum door width in disability houses").</p>
+          <div className="text-center text-white/60 mt-10">
+            <p>Ask about the Building Regulations. You can add project details in follow-up messages.</p>
           </div>
         )}
 
         {history.map((msg, i) => (
-          <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            {msg.role === 'user' ? (
+          <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+            {msg.role === "user" ? (
               <div className="bg-red-600 text-white px-5 py-3 rounded-2xl rounded-br-none max-w-[80%] shadow-md font-medium">
                 {msg.text}
               </div>
             ) : (
               <div className="bg-white/5 border border-white/10 rounded-2xl rounded-bl-none p-6 w-full max-w-[95%]">
-                
-                {/* Resumen Profesional */}
+                {msg.data.status === "no_sources" && (
+                  <p className="text-white/80">
+                    {plain(msg.data.message) || "We found nothing relevant in the documents we have loaded."} Try
+                    rephrasing your question.
+                  </p>
+                )}
+
                 {msg.data.summary && (
                   <div className="mb-6 pb-6 border-b border-white/10">
-                    <h3 className="text-red-400 font-semibold mb-2">Technical Overview</h3>
-                    <p className="text-white/90 leading-relaxed">{msg.data.summary}</p>
+                    <h3 className="text-red-400 font-semibold mb-2">Overview</h3>
+                    <p className="text-white/90 leading-relaxed">{plain(msg.data.summary)}</p>
                   </div>
                 )}
-                
-                {/* Tabla de Escenarios Exhaustiva */}
-                {msg.data.scenarios && msg.data.scenarios.length > 0 && (
+
+                {msg.data.status === "analysis_complete" && msg.data.scenarios.length === 0 && (
+                  <p className="text-white/80 text-sm">
+                    We could not match an answer to a verifiable passage in our documents
+                    {msg.data.rejected_count ? ` (${msg.data.rejected_count} possible answers were discarded)` : ""}.
+                    Please rephrase your question or contact us.
+                  </p>
+                )}
+
+                {msg.data.scenarios.length > 0 && (
                   <div className="space-y-6">
-                    <h3 className="text-white/50 text-xs tracking-[0.25em] uppercase mb-4">Regulatory Scenarios</h3>
+                    <h3 className="text-white/70 text-sm mb-2">
+                      {msg.data.scenarios.length} {msg.data.scenarios.length === 1 ? "case" : "cases"} found
+                    </h3>
                     {msg.data.scenarios.map((s, idx) => (
                       <div key={idx} className="bg-black/30 rounded-xl p-5 border border-white/5">
-                        <h4 className="text-red-400 font-bold mb-2">{s.scenario}</h4>
-                        <p className="text-sm text-white/70 mb-3"><strong className="text-white/90">Applies when:</strong> {s.applies_when}</p>
-                        <div className="text-white mb-4 text-lg" dangerouslySetInnerHTML={{ __html: s.requirement }} />
-                        
+                        <h4 className="text-red-400 font-bold mb-2">{plain(s.scenario)}</h4>
+                        <p className="text-sm text-white/80 mb-3">
+                          <strong className="text-white">Applies when:</strong> {plain(s.applies_when)}
+                        </p>
+                        <p className="text-white mb-4 text-lg">{plain(s.requirement)}</p>
+
                         <details className="text-sm group">
-                          <summary className="cursor-pointer text-white/50 hover:text-white flex items-center gap-2">
-                            <svg className="w-4 h-4 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
-                            <span>View Source: {s.document} (Page {s.page})</span>
+                          <summary className="cursor-pointer text-white/70 hover:text-white">
+                            Source: {s.document}
+                            {s.page ? `, page ${s.page}` : ""}
                           </summary>
-                          <blockquote className="mt-3 border-l-2 border-red-500 pl-4 py-2 text-white/80 italic bg-white/5 text-sm leading-relaxed">
-                            "<span dangerouslySetInnerHTML={{ __html: s.quote }} />"
+                          <blockquote className="mt-3 border-l-2 border-red-500 pl-4 py-2 text-white/80 italic bg-white/5 leading-relaxed">
+                            “{plain(s.quote)}”
                           </blockquote>
                         </details>
                       </div>
@@ -115,12 +188,38 @@ const BuildingIntelligenceAssistant: React.FC = () => {
                   </div>
                 )}
 
-                {/* Preguntas para el cliente */}
                 {!!msg.data.decision_questions?.length && (
                   <div className="mt-6 p-4 rounded-lg bg-amber-500/10 border border-amber-500/20">
-                    <p className="text-amber-300 font-medium text-sm mb-2">Project Data Required:</p>
-                    <ul className="text-sm text-amber-100/70 list-disc pl-5 space-y-1">
-                      {msg.data.decision_questions.map((q, idx) => <li key={idx}>{q}</li>)}
+                    <p className="text-amber-300 font-medium text-sm mb-2">What decides which case applies to you:</p>
+                    <ul className="text-sm text-amber-100/80 list-disc pl-5 space-y-1">
+                      {msg.data.decision_questions.map((q, idx) => (
+                        <li key={idx}>{plain(q)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {!!msg.data.not_found?.length && (
+                  <div className="mt-4 p-4 rounded-lg bg-white/5 border border-white/10">
+                    <p className="text-white/80 font-medium text-sm mb-1">Not found in our documents:</p>
+                    <p className="text-white/60 text-xs mb-2">
+                      This does not mean no requirement exists. Check the official documents.
+                    </p>
+                    <ul className="text-sm text-white/80 list-disc pl-5 space-y-1">
+                      {msg.data.not_found.map((q, idx) => (
+                        <li key={idx}>{plain(q)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {!!msg.data.contradictions?.length && (
+                  <div className="mt-4 p-4 rounded-lg bg-purple-500/10 border border-purple-500/30">
+                    <p className="text-purple-200 font-medium text-sm mb-2">Conflicting information:</p>
+                    <ul className="text-sm text-white/90 list-disc pl-5 space-y-1">
+                      {msg.data.contradictions.map((q, idx) => (
+                        <li key={idx}>{plain(q)}</li>
+                      ))}
                     </ul>
                   </div>
                 )}
@@ -128,29 +227,37 @@ const BuildingIntelligenceAssistant: React.FC = () => {
             )}
           </div>
         ))}
-        
+
         {loading && (
           <div className="flex justify-start">
             <div className="bg-white/5 border border-white/10 rounded-2xl rounded-bl-none p-6 flex flex-col items-center gap-4 w-full max-w-[95%]">
-              <div className="w-10 h-10 border-4 border-red-500 border-t-transparent rounded-full animate-spin"></div>
-              <span className="text-white/70 font-medium">Analysing regulations & generating report...</span>
+              <div className="w-10 h-10 border-4 border-red-500 border-t-transparent rounded-full animate-spin motion-reduce:animate-none"></div>
+              <span className="text-white/70 font-medium">Checking the documents. This can take up to a minute.</span>
             </div>
           </div>
         )}
-        <div ref={scrollRef} />
+        <div ref={bottomRef} />
       </div>
 
-      {error && <div className="mb-4 p-3 bg-red-500/20 text-red-200 text-sm rounded-lg text-center font-medium">{error}</div>}
+      {error && (
+        <div role="alert" className="mb-4 p-3 bg-red-500/20 text-red-200 text-sm rounded-lg text-center font-medium">
+          {error}
+        </div>
+      )}
 
-      {/* INPUT */}
       <div className="pt-4 border-t border-white/10 flex gap-2">
+        <label htmlFor="bi-input" className="sr-only">
+          Your question
+        </label>
         <input
+          id="bi-input"
           type="text"
           value={question}
+          maxLength={MAX_LEN}
           onChange={(e) => setQuestion(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && ask()}
+          onKeyDown={(e) => e.key === "Enter" && ask()}
           placeholder="Ask a question or add a project detail..."
-          className="flex-1 p-4 rounded-xl bg-white/5 border border-white/20 text-white outline-none focus:ring-2 focus:ring-red-500/50"
+          className="flex-1 p-4 rounded-xl bg-white/5 border border-white/20 text-white outline-none focus:ring-2 focus:ring-red-500/50 placeholder-white/40"
           disabled={loading}
         />
         <button
@@ -161,6 +268,10 @@ const BuildingIntelligenceAssistant: React.FC = () => {
           Send
         </button>
       </div>
+      <p className="mt-3 text-xs text-white/50">
+        Preliminary information only. It does not replace the advice of the responsible architect or the official
+        documents.
+      </p>
     </div>
   );
 };
