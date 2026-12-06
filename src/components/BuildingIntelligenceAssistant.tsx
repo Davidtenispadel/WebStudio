@@ -33,6 +33,15 @@ const FRIENDLY_ERROR =
 
 // El texto viene de un modelo y de PDF: se muestra SIEMPRE como texto plano (React lo escapa).
 // Nunca uses dangerouslySetInnerHTML con estos datos: permitiría inyectar HTML/JS en tu web.
+const STAGE_TEXT: Record<string, string> = {
+  queued: "Waiting for your turn",
+  understanding: "Understanding your question",
+  searching: "Searching the documents",
+  writing: "Writing the report",
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 const plain = (t: unknown) =>
   String(t ?? "")
     .replace(/<[^>]*>/g, "")
@@ -44,11 +53,50 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stage, setStage] = useState("queued");
+  const [ahead, setAhead] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [history, loading]);
+
+  // Espera el informe: el servidor lo genera en segundo plano y aquí se consulta cada 3 s
+  const waitForReport = async (jobId: string, signal: AbortSignal): Promise<AnalysisResponse> => {
+    const started = Date.now();
+    let failures = 0;
+    while (Date.now() - started < 10 * 60 * 1000) {
+      await sleep(3000);
+      if (signal.aborted) throw new DOMException("aborted", "AbortError");
+      let data: any = null;
+      try {
+        const r = await fetch(`${API_ENDPOINT}?id=${encodeURIComponent(jobId)}`, { signal });
+        const text = await r.text();
+        data = text ? JSON.parse(text) : null;
+        if (r.status === 404) throw new Error(data?.error || FRIENDLY_ERROR);
+        if (!data) throw new Error("bad response");
+      } catch (e) {
+        if ((e as Error).name === "AbortError") throw e;
+        if ((e as Error).message === FRIENDLY_ERROR || /expired/i.test((e as Error).message)) throw e;
+        failures++;
+        if (failures >= 4) throw new Error(FRIENDLY_ERROR);
+        continue;
+      }
+      failures = 0;
+      if (!data.success) throw new Error(data.error || FRIENDLY_ERROR);
+      if (data.state === "pending") {
+        setStage(data.stage || "queued");
+        setAhead(Number(data.ahead) || 0);
+        continue;
+      }
+      if (data.state === "error") throw new Error(data.error || FRIENDLY_ERROR);
+      return data.result as AnalysisResponse;
+    }
+    throw new Error("The report is taking too long. Please try a shorter question.");
+  };
 
   const ask = async () => {
     const trimmed = question.trim();
@@ -56,6 +104,8 @@ const BuildingIntelligenceAssistant: React.FC = () => {
 
     setLoading(true);
     setError(null);
+    setStage("queued");
+    setAhead(0);
 
     // Contexto: SOLO los mensajes anteriores (la pregunta actual va aparte)
     const context = history.slice(-4).map((m) => ({
@@ -67,17 +117,18 @@ const BuildingIntelligenceAssistant: React.FC = () => {
     setHistory(newHistory);
     setQuestion("");
 
+    abortRef.current?.abort();
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 100000);
+    abortRef.current = ctrl;
 
     try {
+      // 1) Enviar la pregunta: responde al instante con un job_id
       const response = await fetch(API_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: trimmed, history: context }),
         signal: ctrl.signal,
       });
-
       const rawText = await response.text();
       let data: any = null;
       try {
@@ -85,19 +136,19 @@ const BuildingIntelligenceAssistant: React.FC = () => {
       } catch {
         data = null;
       }
-
       if (!data) {
         console.error("Building Intelligence: invalid response", response.status, rawText.slice(0, 200));
         throw new Error(FRIENDLY_ERROR);
       }
-      if (!response.ok || !data.success) throw new Error(data.error || FRIENDLY_ERROR);
+      if (!response.ok || !data.success || !data.job_id) throw new Error(data.error || FRIENDLY_ERROR);
 
-      setHistory([...newHistory, { role: "assistant", data: data as AnalysisResponse }]);
+      // 2) Esperar el informe completo
+      const report = await waitForReport(data.job_id, ctrl.signal);
+      setHistory([...newHistory, { role: "assistant", data: report }]);
     } catch (err) {
-      if ((err as Error).name === "AbortError") setError("The search took too long. Please try a shorter question.");
-      else setError(err instanceof Error ? err.message : FRIENDLY_ERROR);
+      if ((err as Error).name === "AbortError") return;
+      setError(err instanceof Error ? err.message : FRIENDLY_ERROR);
     } finally {
-      clearTimeout(timer);
       setLoading(false);
     }
   };
@@ -232,7 +283,15 @@ const BuildingIntelligenceAssistant: React.FC = () => {
           <div className="flex justify-start">
             <div className="bg-white/5 border border-white/10 rounded-2xl rounded-bl-none p-6 flex flex-col items-center gap-4 w-full max-w-[95%]">
               <div className="w-10 h-10 border-4 border-red-500 border-t-transparent rounded-full animate-spin motion-reduce:animate-none"></div>
-              <span className="text-white/70 font-medium">Checking the documents. This can take up to a minute.</span>
+              <span className="text-white/80 font-medium">
+                {stage === "queued" && ahead > 0
+                  ? `${STAGE_TEXT.queued}: ${ahead} ahead of you`
+                  : STAGE_TEXT[stage] || STAGE_TEXT.queued}
+                ...
+              </span>
+              <span className="text-white/50 text-sm text-center">
+                A full report can take a few minutes. Please keep this page open.
+              </span>
             </div>
           </div>
         )}
