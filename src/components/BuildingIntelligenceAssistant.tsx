@@ -37,9 +37,10 @@ const BuildingIntelligenceAssistant: React.FC = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
           question: trimmed,
-          history: newHistory.map(m => ({ 
+          // 👇 LA MAGIA: Solo enviamos las últimas 3 interacciones y resumidas 👇
+          history: newHistory.slice(-3).map(m => ({ 
             role: m.role, 
-            content: m.role === 'user' ? m.text : JSON.stringify(m.data) 
+            content: m.role === 'user' ? m.text : (m.data.summary || "Detailed analysis provided.") 
           }))
         }),
       });
