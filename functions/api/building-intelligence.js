@@ -33,33 +33,37 @@ export async function onRequestPost(context) {
     const history = body.history || [];
 
     if (!question) return jsonResponse(400, { success: false, error: "No question provided." });
-    if (!env.PC_URL || !env.SHARED_SECRET) return jsonResponse(500, { success: false, error: "Missing PC_URL or SHARED_SECRET in Cloudflare." });
+    if (!env.PC_URL || !env.SHARED_SECRET) return jsonResponse(500, { success: false, error: "Missing PC_URL or SHARED_SECRET." });
 
-    // Hacemos la petición al túnel
+    // Petición al túnel de tu PC
     const res = await fetch(`${env.PC_URL}/ask`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-db-secret': env.SHARED_SECRET },
+      headers: { 
+        'Content-Type': 'application/json', 
+        'x-db-secret': env.SHARED_SECRET 
+      },
       body: JSON.stringify({ question, history })
     });
 
     const text = await res.text();
     
-    // TRUCO: Si la respuesta empieza por "<" (es HTML), es que el túnel ha fallado
-    if (text.trim().startsWith("<")) {
+    // 🛡️ TRUCO MAESTRO: Comprobar si la respuesta es un JSON válido antes de leerla
+    try {
+      const data = JSON.parse(text);
+      return jsonResponse(res.status, data);
+    } catch (parseError) {
+      // Si el túnel devuelve un error de texto (como el 1016), lo atrapamos aquí
       return jsonResponse(502, { 
         success: false, 
-        error: "The Cloudflare Tunnel is offline or the request timed out (>100s). Please check the tunnel window and try a shorter question." 
+        error: "The local PC tunnel is offline or unreachable. Please restart cloudflared and update PC_URL.",
+        raw_response: text.slice(0, 100) // Nos muestra las primeras letras del error
       });
     }
-
-    // Si es JSON válido, lo devolvemos
-    const data = JSON.parse(text);
-    return jsonResponse(res.status, data);
 
   } catch (error) {
     return jsonResponse(500, { 
       success: false, 
-      error: "Connection error. Is your tunnel running? Details: " + error.message 
+      error: "Connection error: " + error.message 
     });
   }
 }
