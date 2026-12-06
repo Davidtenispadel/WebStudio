@@ -32,35 +32,34 @@ export async function onRequestPost(context) {
     const question = body.question;
     const history = body.history || [];
 
-    if (!question) {
-      return jsonResponse(400, { success: false, error: "No question provided." });
-    }
+    if (!question) return jsonResponse(400, { success: false, error: "No question provided." });
+    if (!env.PC_URL || !env.SHARED_SECRET) return jsonResponse(500, { success: false, error: "Missing PC_URL or SHARED_SECRET in Cloudflare." });
 
-    if (!env.PC_URL || !env.SHARED_SECRET) {
-      return jsonResponse(500, { success: false, error: "Configuration Error: PC_URL or SHARED_SECRET is missing in Cloudflare." });
-    }
-
-    // Enviar a tu PC (server.mjs)
+    // Hacemos la petición al túnel
     const res = await fetch(`${env.PC_URL}/ask`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-db-secret': env.SHARED_SECRET
-      },
+      headers: { 'Content-Type': 'application/json', 'x-db-secret': env.SHARED_SECRET },
       body: JSON.stringify({ question, history })
     });
 
     const text = await res.text();
-    let data;
-    try {
-      data = JSON.parse(text);
-    } catch {
-      return jsonResponse(500, { success: false, error: "Your local PC returned an invalid response (is server.mjs running?)." });
-    }
     
+    // TRUCO: Si la respuesta empieza por "<" (es HTML), es que el túnel ha fallado
+    if (text.trim().startsWith("<")) {
+      return jsonResponse(502, { 
+        success: false, 
+        error: "The Cloudflare Tunnel is offline or the request timed out (>100s). Please check the tunnel window and try a shorter question." 
+      });
+    }
+
+    // Si es JSON válido, lo devolvemos
+    const data = JSON.parse(text);
     return jsonResponse(res.status, data);
 
   } catch (error) {
-    return jsonResponse(500, { success: false, error_details: "Connection error: " + error.message });
+    return jsonResponse(500, { 
+      success: false, 
+      error: "Connection error. Is your tunnel running? Details: " + error.message 
+    });
   }
 }
