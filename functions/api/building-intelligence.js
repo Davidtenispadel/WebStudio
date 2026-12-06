@@ -1,69 +1,94 @@
 // functions/api/building-intelligence.js
-const CORS_HEADERS = {
-  "Content-Type": "application/json",
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+// Reenvía la pregunta (y el historial reciente) a tu PC a través del túnel. Sin Gemini.
+// Variables de entorno: PC_URL (https://xxxx..., sin barra final), SHARED_SECRET
+// Opcionales: DEBUG=1 (solo mientras depuras), KV enlazado como RATE (límite por IP)
+const ALLOWED = [
+  'https://dbsdesigner.com',
+  'https://www.dbsdesigner.com',
+  'http://localhost:5173', // desarrollo local
+];
+
+const cors = (req) => {
+  const o = req.headers.get('Origin');
+  return {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': ALLOWED.includes(o) ? o : ALLOWED[0],
+    Vary: 'Origin',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+  };
 };
 
-function jsonResponse(status, payload) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: CORS_HEADERS,
-  });
+export async function onRequestOptions({ request }) {
+  return new Response(null, { status: 204, headers: cors(request) });
 }
 
-export async function onRequestOptions() {
-  return new Response(null, {
-    status: 204,
-    headers: {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
-    },
-  });
+async function limited(env, ip) {
+  if (!env.RATE) return false;
+  const key = `rl:${ip}:${Math.floor(Date.now() / 3600000)}`;
+  const n = parseInt((await env.RATE.get(key)) || '0', 10);
+  if (n >= 20) return true;
+  await env.RATE.put(key, String(n + 1), { expirationTtl: 3700 });
+  return false;
 }
 
-export async function onRequestPost(context) {
-  const { request, env } = context;
+function cleanHistory(h) {
+  if (!Array.isArray(h)) return [];
+  return h
+    .slice(-4)
+    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+    .map((m) => ({ role: m.role, content: m.content.slice(0, 400) }));
+}
+
+export async function onRequestPost({ request, env }) {
+  const headers = cors(request);
+  const reply = (status, payload) => new Response(JSON.stringify(payload), { status, headers });
+
+  if (!env.PC_URL || !env.SHARED_SECRET)
+    return reply(500, { success: false, error: 'Server configuration error.' });
+
+  // Normaliza PC_URL: quita espacios y barras finales (error de configuración muy común)
+  const base = String(env.PC_URL).trim().replace(/\/+$/, '');
+  if (!/^https:\/\//.test(base) && !/^http:\/\/(127\.0\.0\.1|localhost)/.test(base)) {
+    console.error('PC_URL no válida (debe empezar por https://):', base);
+    return reply(500, { success: false, error: 'Server configuration error.' });
+  }
+
+  if (await limited(env, request.headers.get('CF-Connecting-IP') || 'x'))
+    return reply(429, { success: false, error: 'Too many questions. Please try again later.' });
+
+  const body = await request.json().catch(() => ({}));
+  const question = typeof body.question === 'string' ? body.question.trim().slice(0, 500) : '';
+  if (!question) return reply(400, { success: false, error: 'Please enter a question.' });
+  const history = cleanHistory(body.history);
+
+  const offline = (extra) =>
+    reply(503, {
+      success: false,
+      error: 'The assistant is offline at the moment. Please try again later or contact us directly.',
+      ...(env.DEBUG === '1' ? { debug: extra } : {}),
+    });
 
   try {
-    const body = await request.json();
-    const question = body.question;
-    const history = body.history || [];
-
-    if (!question) return jsonResponse(400, { success: false, error: "No question provided." });
-    if (!env.PC_URL || !env.SHARED_SECRET) return jsonResponse(500, { success: false, error: "Missing PC_URL or SHARED_SECRET." });
-
-    // Petición al túnel de tu PC
-    const res = await fetch(`${env.PC_URL}/ask`, {
+    const res = await fetch(`${base}/ask`, {
       method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json', 
-        'x-db-secret': env.SHARED_SECRET 
-      },
-      body: JSON.stringify({ question, history })
+      headers: { 'Content-Type': 'application/json', 'x-db-secret': env.SHARED_SECRET },
+      body: JSON.stringify({ question, history }),
+      signal: AbortSignal.timeout(95000),
     });
 
     const text = await res.text();
-    
-    // 🛡️ TRUCO MAESTRO: Comprobar si la respuesta es un JSON válido antes de leerla
+    let data = null;
     try {
-      const data = JSON.parse(text);
-      return jsonResponse(res.status, data);
-    } catch (parseError) {
-      // Si el túnel devuelve un error de texto (como el 1016), lo atrapamos aquí
-      return jsonResponse(502, { 
-        success: false, 
-        error: "The local PC tunnel is offline or unreachable. Please restart cloudflared and update PC_URL.",
-        raw_response: text.slice(0, 100) // Nos muestra las primeras letras del error
-      });
+      data = JSON.parse(text);
+    } catch {
+      // El túnel devolvió HTML/texto (p. ej. error 1016 o 1033 de Cloudflare)
+      console.error('Respuesta no JSON del túnel:', res.status, text.slice(0, 200));
+      return offline({ status: res.status, body: text.slice(0, 120) });
     }
-
-  } catch (error) {
-    return jsonResponse(500, { 
-      success: false, 
-      error: "Connection error: " + error.message 
-    });
+    return reply(res.ok ? 200 : res.status === 503 ? 503 : 502, data);
+  } catch (e) {
+    console.error('Fallo al contactar con el PC:', e?.message);
+    return offline({ error: String(e?.message || e) });
   }
 }
