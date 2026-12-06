@@ -13,6 +13,7 @@ export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
+// 1. Petición POST: Inicia el trabajo y devuelve un ID
 export async function onRequestPost(context) {
   const { request, env } = context;
   try {
@@ -30,6 +31,7 @@ export async function onRequestPost(context) {
   }
 }
 
+// 2. Petición GET: Consulta el estado del trabajo (Polling)
 export async function onRequestGet(context) {
   const { request, env } = context;
   try {
