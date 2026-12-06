@@ -17,8 +17,18 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   const pollResult = async (jobId: string, isReport: boolean) => {
     try {
       const res = await fetch(`${API_ENDPOINT}?job_id=${jobId}`, { method: 'GET' });
-      const data = await res.json();
       
+      // 🛡️ BLINDAJE: Evitar el error "Unexpected token '<'"
+      const rawText = await res.text();
+      let data: any = null;
+      try { data = rawText ? JSON.parse(rawText) : null; } catch { data = null; }
+
+      if (!data) {
+        setError("Error 502: El túnel de Cloudflare está caído o la URL (PC_URL) es incorrecta.");
+        setLoading(false);
+        return;
+      }
+
       if (data.state === 'pending') {
         setLoadingStage(data.stage === 'searching' ? 'Searching PDFs...' : 'Writing response...');
         setTimeout(() => pollResult(jobId, isReport), 2000); // Consultar cada 2 segundos
@@ -31,11 +41,11 @@ const BuildingIntelligenceAssistant: React.FC = () => {
         }
         setLoading(false);
       } else {
-        setError("The AI failed to generate a valid response.");
+        setError("La IA falló al generar una respuesta válida.");
         setLoading(false);
       }
     } catch (err) {
-      setError("Connection lost.");
+      setError("Conexión perdida con el servidor local.");
       setLoading(false);
     }
   };
@@ -64,12 +74,18 @@ const BuildingIntelligenceAssistant: React.FC = () => {
         }),
       });
 
-      const data = await response.json();
-      if (!data.success || !data.job_id) throw new Error(data.error || "Failed to start job.");
+      // 🛡️ BLINDAJE también en el POST
+      const rawText = await response.text();
+      let data: any = null;
+      try { data = rawText ? JSON.parse(rawText) : null; } catch { data = null; }
+
+      if (!data || !data.success || !data.job_id) {
+        throw new Error(data?.error || "Fallo de conexión (502). Revisa tu túnel y PC_URL.");
+      }
       
       pollResult(data.job_id, isFinalReport);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error");
+      setError(err instanceof Error ? err.message : "Error desconocido");
       setLoading(false);
     }
   };
