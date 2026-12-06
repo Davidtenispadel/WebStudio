@@ -51,7 +51,18 @@ const BuildingIntelligenceAssistant: React.FC = () => {
         }),
       });
 
-      const data = await response.json();
+      const rawText = await response.text();
+      let data: any = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
+      }
+
+      if (!data) {
+        throw new Error("The server returned an invalid response (HTML). Check if your Cloudflare Tunnel is online and PC_URL is correct.");
+      }
+      
       if (!response.ok || !data.success) throw new Error(data.error || FRIENDLY_ERROR);
 
       setHistory([...newHistory, { role: "assistant", data: data as AnalysisResponse }]);
