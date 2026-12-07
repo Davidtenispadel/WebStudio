@@ -1,52 +1,56 @@
-const CORS_HEADERS = {
-  "Content-Type": "application/json",
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
-
-function jsonResponse(status, payload) {
-  return new Response(JSON.stringify(payload), { status, headers: CORS_HEADERS });
-}
-
-export async function onRequestOptions() {
-  return new Response(null, { status: 204, headers: CORS_HEADERS });
-}
-
-// 1. Petición POST: Inicia el trabajo y devuelve un ID
-export async function onRequestPost(context) {
+export async function onRequest(context) {
   const { request, env } = context;
-  try {
-    const body = await request.json();
-    const res = await fetch(`${env.PC_URL}/ask`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-db-secret': env.SHARED_SECRET },
-      body: JSON.stringify(body)
-    });
-    const text = await res.text();
-    try { return jsonResponse(res.status, JSON.parse(text)); } 
-    catch { return jsonResponse(502, { success: false, error: "Tunnel offline (POST)." }); }
-  } catch (error) {
-    return jsonResponse(500, { success: false, error: error.message });
-  }
-}
+  const url = new URL(request.url);
+  let pcUrl = env.PC_URL || "";
+  
+  // Limpiar barra final
+  if (pcUrl.endsWith("/")) pcUrl = pcUrl.slice(0, -1);
 
-// 2. Petición GET: Consulta el estado del trabajo (Polling)
-export async function onRequestGet(context) {
-  const { request, env } = context;
   try {
-    const url = new URL(request.url);
-    const jobId = url.searchParams.get("job_id");
-    if (!jobId) return jsonResponse(400, { success: false, error: "Missing job_id" });
+    let targetUrl = "";
+    let method = request.method;
+    let body = null;
 
-    const res = await fetch(`${env.PC_URL}/result/${jobId}`, {
-      method: 'GET',
-      headers: { 'x-db-secret': env.SHARED_SECRET }
+    if (method === "POST") {
+      // Petición para preguntar (Ask)
+      targetUrl = `${pcUrl}/ask`;
+      body = await request.text();
+    } else if (method === "GET") {
+      // Petición para recoger el resultado (Polling)
+      const jobId = url.searchParams.get("job_id");
+      targetUrl = `${pcUrl}/result/${jobId}`;
+    } else {
+      return new Response("Method not allowed", { status: 405 });
+    }
+
+    // Hacemos la llamada a tu PC (enviando la contraseña correcta)
+    const res = await fetch(targetUrl, {
+      method: method,
+      headers: {
+        "Content-Type": "application/json",
+        "x-db-secret": env.SHARED_SECRET // 🔑 ESTO ES LO QUE FALTABA
+      },
+      body: body
     });
+
     const text = await res.text();
-    try { return jsonResponse(res.status, JSON.parse(text)); } 
-    catch { return jsonResponse(502, { success: false, error: "Tunnel offline (GET)." }); }
+    
+    return new Response(text, {
+      status: res.status,
+      headers: {
+        "Content-Type": "application/json",
+        "Access-Control-Allow-Origin": "*"
+      }
+    });
+
   } catch (error) {
-    return jsonResponse(500, { success: false, error: error.message });
+    return new Response(JSON.stringify({ 
+      success: false, 
+      error: "Error de conexión con el túnel", 
+      debug: error.message 
+    }), {
+      status: 502,
+      headers: { "Content-Type": "application/json" }
+    });
   }
 }
