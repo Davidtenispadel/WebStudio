@@ -28,7 +28,7 @@ export async function onRequest(context) {
       method: method,
       headers: {
         "Content-Type": "application/json",
-        "x-db-secret": env.SHARED_SECRET // 🔑 ESTO ES LO QUE FALTABA
+        "x-db-secret": env.SHARED_SECRET 
       },
       body: body
     });
