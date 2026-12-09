@@ -41,7 +41,6 @@ export async function onRequest(context) {
     });
 
   } catch (error) {
-    // Si hay un error, lo devolvemos como JSON en lugar de dejar que Cloudflare muestre su HTML
     return new Response(JSON.stringify({ 
       success: false, 
       error: "Error en el puente de Cloudflare", 
