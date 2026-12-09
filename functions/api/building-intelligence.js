@@ -12,18 +12,15 @@ export async function onRequest(context) {
     let body = null;
 
     if (method === "POST") {
-      // Petición para preguntar (Ask)
       targetUrl = `${pcUrl}/ask`;
       body = await request.text();
     } else if (method === "GET") {
-      // Petición para recoger el resultado (Polling)
       const jobId = url.searchParams.get("job_id");
       targetUrl = `${pcUrl}/result/${jobId}`;
     } else {
       return new Response("Method not allowed", { status: 405 });
     }
 
-    // Hacemos la llamada a tu PC (enviando la contraseña correcta)
     const res = await fetch(targetUrl, {
       method: method,
       headers: {
@@ -44,9 +41,10 @@ export async function onRequest(context) {
     });
 
   } catch (error) {
+    // Si hay un error, lo devolvemos como JSON en lugar de dejar que Cloudflare muestre su HTML
     return new Response(JSON.stringify({ 
       success: false, 
-      error: "Error de conexión con el túnel", 
+      error: "Error en el puente de Cloudflare", 
       debug: error.message 
     }), {
       status: 502,
