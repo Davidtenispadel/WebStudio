@@ -28,17 +28,14 @@ const Studio: React.FC = () => {
   const activeCategory: CategoryGroup | null = React.useMemo(() => {
     if (isHome) return null;
 
-    // 1. Buscamos en las rutas
     let sectionName = PATH_TO_SECTION[location.pathname];
 
-    // 2. PARCHE: Si estamos en la URL de building-intelligence, forzamos el nombre
     if (!sectionName && location.pathname.includes('building-intelligence')) {
       sectionName = 'Building Intelligence';
     }
 
     if (!sectionName) return null;
 
-    // 3. Buscamos la categoría por nombre O por id (por si acaso)
     return CATEGORIES.find((cat) => cat.name === sectionName || cat.id === sectionName) ?? null;
   }, [location.pathname, isHome]);
 
@@ -118,23 +115,50 @@ const Studio: React.FC = () => {
         }
         text-black overflow-hidden relative z-0`}
     >
+      {/* Animaciones del título grande del hero */}
+      <style>{`
+        @keyframes heroDbIn {
+          0%   { opacity: 0; transform: translateY(40px) scale(0.85); }
+          60%  { opacity: 1; transform: translateY(-4px) scale(1.04); }
+          100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes heroArchIn {
+          0%   { opacity: 0; transform: translateX(-60px); letter-spacing: 0.4em; }
+          100% { opacity: 1; transform: translateX(0); letter-spacing: 0.15em; }
+        }
+        .hero-db {
+          opacity: 0;
+          animation: heroDbIn 1s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
+        }
+        .hero-arch {
+          opacity: 0;
+          animation: heroArchIn 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.75s forwards;
+        }
+      `}</style>
+
       <h1 className="sr-only">DB+ Architecture | Expert Design, BIM & Planning Services</h1>
 
       {isHome && (
-        <div className="relative h-screen">
+        <div className="relative h-screen overflow-hidden">
           <VideoBackground
             videoUrl="https://res.cloudinary.com/dwealmbfi/video/upload/v1771095957/Gen-3_Alpha_Turbo_1476360428_usando_el_sketch_de_Cropped_-_scketch_1_M_5_jjwom8.mp4"
             onVideoLoaded={() => {}}
           />
 
-          {/* NEW: DB+ Architecture · Planning · Design — solo desktop, abajo centrado, negro */}
+          {/* TÍTULO GRANDE ANIMADO — se queda grande y visible */}
           <div
-            className="hidden md:flex absolute inset-x-0 bottom-8 justify-center pointer-events-none select-none z-10"
+            className="hidden md:flex absolute inset-0 items-center justify-center pointer-events-none select-none z-10"
             aria-hidden="true"
           >
-            <span className="text-black font-light tracking-[0.15em] whitespace-nowrap text-2xl lg:text-3xl xl:text-4xl">
-              DB<span className="font-normal">+</span> Architecture · Planning · Design
-            </span>
+            <div className="flex items-center gap-6">
+              <span className="hero-db text-black font-light tracking-tighter text-7xl lg:text-8xl xl:text-9xl leading-none">
+                DB<span className="font-thin">+</span>
+              </span>
+              <span className="hero-arch text-black font-light text-2xl lg:text-3xl xl:text-4xl whitespace-nowrap">
+                Architecture <span className="opacity-60">·</span> Planning{' '}
+                <span className="opacity-60">·</span> Design
+              </span>
+            </div>
           </div>
 
           <div className="absolute bottom-16 left-6 right-6 md:left-16 md:right-auto md:max-w-xl z-20 text-white">
@@ -178,12 +202,6 @@ const Studio: React.FC = () => {
           />
         )}
 
-        {/* NOTE: for section pages, the Footer is rendered *inside*
-            SectionView.tsx itself (inside its scrollable container),
-            because SectionView's root is `position: fixed` and a Footer
-            placed here in normal flow would not end up at the true bottom
-            of that page. On the home page ("/"), there is no SectionView,
-            so Footer is rendered here directly after HomeContent. */}
         {isHome && (
           <>
             <SiteOverview onNavigate={(path) => navigate(path)} />
@@ -194,7 +212,6 @@ const Studio: React.FC = () => {
 
         <ProjectModal project={selectedProject} onClose={() => setSelectedProject(null)} />
 
-        {/* WIDGET DE CHAT (DB+ Assistant) */}
         <div className="fixed bottom-8 right-8" style={{ zIndex: 60 }}>
           {!isChatOpen ? (
             <button
