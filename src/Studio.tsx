@@ -25,6 +25,34 @@ const Studio: React.FC = () => {
   const [chatHistory, setChatHistory] = useState<{ role: 'user' | 'assistant'; text: string }[]>([]);
   const [isTyping, setIsTyping] = useState(false);
 
+  // ==== INTRO ANIMATION DEL HERO (misma secuencia que SectionView) ====
+  const [heroShowDB, setHeroShowDB] = useState(false);
+  const [heroShowPlus, setHeroShowPlus] = useState(false);
+  const [heroShowName, setHeroShowName] = useState(false);
+
+  useEffect(() => {
+    if (!isHome) {
+      setHeroShowDB(false);
+      setHeroShowPlus(false);
+      setHeroShowName(false);
+      return;
+    }
+
+    setHeroShowDB(false);
+    setHeroShowPlus(false);
+    setHeroShowName(false);
+
+    const t1 = setTimeout(() => setHeroShowDB(true), 100);
+    const t2 = setTimeout(() => setHeroShowPlus(true), 350); // DB + 250ms
+    const t3 = setTimeout(() => setHeroShowName(true), 550); // DB + 450ms
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
+  }, [isHome]);
+
   const activeCategory: CategoryGroup | null = React.useMemo(() => {
     if (isHome) return null;
 
@@ -115,27 +143,6 @@ const Studio: React.FC = () => {
         }
         text-black overflow-hidden relative z-0`}
     >
-      {/* Animaciones del título grande del hero */}
-      <style>{`
-        @keyframes heroDbIn {
-          0%   { opacity: 0; transform: translateY(40px) scale(0.85); }
-          60%  { opacity: 1; transform: translateY(-4px) scale(1.04); }
-          100% { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        @keyframes heroArchIn {
-          0%   { opacity: 0; transform: translateX(-60px); letter-spacing: 0.4em; }
-          100% { opacity: 1; transform: translateX(0); letter-spacing: 0.15em; }
-        }
-        .hero-db {
-          opacity: 0;
-          animation: heroDbIn 1s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
-        }
-        .hero-arch {
-          opacity: 0;
-          animation: heroArchIn 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.75s forwards;
-        }
-      `}</style>
-
       <h1 className="sr-only">DB+ Architecture | Expert Design, BIM & Planning Services</h1>
 
       {isHome && (
@@ -145,19 +152,56 @@ const Studio: React.FC = () => {
             onVideoLoaded={() => {}}
           />
 
-          {/* TÍTULO GRANDE ANIMADO — se queda grande y visible */}
-          <div
-            className="hidden md:flex absolute inset-0 items-center justify-center pointer-events-none select-none z-10"
-            aria-hidden="true"
-          >
-            <div className="flex items-center gap-6">
-              <span className="hero-db text-black font-light tracking-tighter text-7xl lg:text-8xl xl:text-9xl leading-none">
-                DB<span className="font-thin">+</span>
-              </span>
-              <span className="hero-arch text-black font-light text-2xl lg:text-3xl xl:text-4xl whitespace-nowrap">
-                Architecture <span className="opacity-60">·</span> Planning{' '}
-                <span className="opacity-60">·</span> Design
-              </span>
+          {/* ===== HERO TITLE =====
+              Mismo "vuelo" de entrada que SectionView.tsx:
+                · DB sube desde abajo (1000ms, cubic-bezier(0.23,1,0.32,1))
+                · + aparece con scale + rotación (700ms, a los 250ms)
+                · Nombre entra desde la izquierda (700ms, a los 450ms)
+              PERO se queda grande y centrado (no vuela a la esquina ni se escala). */}
+          <div className="hidden md:flex absolute inset-0 items-center justify-center pointer-events-none select-none z-10">
+            <div className="flex items-center gap-10 lg:gap-16">
+              <div className="flex items-center gap-3 shrink-0">
+                <h2
+                  className={`font-light tracking-tighter text-black transition-all ${
+                    heroShowDB
+                      ? 'opacity-100 translate-y-0'
+                      : 'opacity-0 translate-y-20'
+                  }`}
+                  style={{
+                    fontSize: '12rem',
+                    lineHeight: 0.85,
+                    transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
+                    transitionDuration: '1000ms',
+                  }}
+                >
+                  DB
+                </h2>
+
+                <span
+                  className={`text-7xl lg:text-8xl font-thin text-black transition-all ${
+                    heroShowPlus
+                      ? 'opacity-100 scale-100 rotate-0'
+                      : 'opacity-0 scale-0 rotate-45'
+                  }`}
+                  style={{ transitionDuration: '700ms' }}
+                >
+                  +
+                </span>
+              </div>
+
+              <div
+                className="transition-all ease-out overflow-hidden"
+                style={{
+                  transitionDuration: '700ms',
+                  transform: heroShowName ? 'translateX(0)' : 'translateX(-48px)',
+                  opacity: heroShowName ? 1 : 0,
+                }}
+              >
+                <span className="text-3xl lg:text-4xl xl:text-5xl tracking-[0.15em] font-light text-black block leading-none whitespace-nowrap">
+                  Architecture <span className="opacity-60">·</span> Planning{' '}
+                  <span className="opacity-60">·</span> Design
+                </span>
+              </div>
             </div>
           </div>
 
