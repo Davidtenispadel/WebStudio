@@ -10,7 +10,7 @@ const ThreeScene = ({ roofLength, roofWidth, layout, panelType, obstacles = [] }
     const mount = mountRef.current;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xeeeeee);
+    scene.background = new THREE.Color(0xffffff); // ← antes 0xeeeeee
     const camera = new THREE.PerspectiveCamera(45, mount.clientWidth / mount.clientHeight, 0.1, 1000);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(mount.clientWidth, mount.clientHeight);
@@ -110,7 +110,7 @@ const ThreeScene = ({ roofLength, roofWidth, layout, panelType, obstacles = [] }
     };
   }, [roofLength, roofWidth, layout, panelType, obstacles]);
 
-  return <div ref={mountRef} style={{ width: '100%', height: '500px', backgroundColor: '#f0f0f0', borderRadius: '8px' }} />;
+  return <div ref={mountRef} style={{ width: '100%', height: '500px', backgroundColor: '#ffffff', borderRadius: '8px' }} />;
 };
 
 export default ThreeScene;
