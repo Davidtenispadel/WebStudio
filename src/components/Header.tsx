@@ -190,7 +190,7 @@ const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* OVERLAY MÓVIL */}
-      <<div
+      <div
   className={`fixed left-0 right-0 bottom-0 bg-black/50 transition-opacity md:hidden ${
     isMenuOpen && isMobile ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
   }`}
