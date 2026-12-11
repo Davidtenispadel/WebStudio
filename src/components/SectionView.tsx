@@ -290,7 +290,7 @@ const SectionView: React.FC<SectionViewProps> = ({
     }
   }, [displayedCategory.name]);
 
-  // Building Intelligence: al entrar, reseteamos la navegación
+  // Building Intelligence: al entrar, reseteamos la navegación.
   // NOTA: no forzamos stage "gallery" aquí; lo hace startSequence() a los 1700ms
   // igual que en el resto de secciones, para que el vuelo de DB+ → nombre
   // se vea completo y luego transicione suavemente a la vista de galería.
@@ -1144,16 +1144,61 @@ const SectionView: React.FC<SectionViewProps> = ({
               {/* SECCIÓN Building Intelligence */}
               {isBuildingIntelligence && (
                 <div className="mb-12">
-                  <div
-                    className="text-black font-normal text-lg md:text-xl leading-tight px-4 sm:px-10 mb-8"
-                    dangerouslySetInnerHTML={{
-                      __html: displayedCategory.description,
-                    }}
-                  />
+                  {(() => {
+                    const descHtml = displayedCategory.description || "";
 
-                  <div className="px-4 sm:px-10 mb-12">
-                    <BuildingIntelligenceAssistant />
-                  </div>
+                    // Partimos la descripción en párrafos completos (<p>…</p>)
+                    const parts = descHtml
+                      .split(/(<\/p>)/i)
+                      .filter(Boolean);
+                    const paragraphs: string[] = [];
+                    let buffer = "";
+                    for (const part of parts) {
+                      buffer += part;
+                      if (part.toLowerCase() === "</p>") {
+                        paragraphs.push(buffer);
+                        buffer = "";
+                      }
+                    }
+                    if (buffer.trim()) paragraphs.push(buffer);
+
+                    // Caso ideal: hay 2+ párrafos → assistant justo después del 2º
+                    if (paragraphs.length >= 2) {
+                      const firstTwo = paragraphs.slice(0, 2).join("");
+                      const rest = paragraphs.slice(2).join("");
+
+                      return (
+                        <>
+                          <div
+                            className="text-black font-normal text-lg md:text-xl leading-tight px-4 sm:px-10 mb-8"
+                            dangerouslySetInnerHTML={{ __html: firstTwo }}
+                          />
+                          <div className="px-4 sm:px-10 mb-12">
+                            <BuildingIntelligenceAssistant />
+                          </div>
+                          {rest && (
+                            <div
+                              className="text-black font-normal text-lg md:text-xl leading-tight px-4 sm:px-10 mb-8"
+                              dangerouslySetInnerHTML={{ __html: rest }}
+                            />
+                          )}
+                        </>
+                      );
+                    }
+
+                    // Fallback: la descripción no tiene 2 párrafos → assistant primero
+                    return (
+                      <>
+                        <div className="px-4 sm:px-10 mb-12">
+                          <BuildingIntelligenceAssistant />
+                        </div>
+                        <div
+                          className="text-black font-normal text-lg md:text-xl leading-tight px-4 sm:px-10 mb-8"
+                          dangerouslySetInnerHTML={{ __html: descHtml }}
+                        />
+                      </>
+                    );
+                  })()}
 
                   <div className="px-4 sm:px-10">
                     {(techHistory.length > 0 || activeArticle) && (
