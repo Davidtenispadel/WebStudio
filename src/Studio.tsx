@@ -17,35 +17,30 @@ const Studio: React.FC = () => {
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
-  
+
   const isHome = location.pathname === '/';
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatMessage, setChatMessage] = useState('');
-  const [chatHistory, setChatHistory] = useState<{role: 'user' | 'assistant', text: string}[]>([]);
+  const [chatHistory, setChatHistory] = useState<{ role: 'user' | 'assistant'; text: string }[]>([]);
   const [isTyping, setIsTyping] = useState(false);
 
-    const activeCategory: CategoryGroup | null = React.useMemo(() => {
+  const activeCategory: CategoryGroup | null = React.useMemo(() => {
     if (isHome) return null;
-    
+
     // 1. Buscamos en las rutas
     let sectionName = PATH_TO_SECTION[location.pathname];
-    
+
     // 2. PARCHE: Si estamos en la URL de building-intelligence, forzamos el nombre
     if (!sectionName && location.pathname.includes('building-intelligence')) {
       sectionName = 'Building Intelligence';
     }
 
     if (!sectionName) return null;
-    
-    // 3. Buscamos la categoría por nombre O por id (por si acaso)
-    return CATEGORIES.find(cat => cat.name === sectionName || cat.id === sectionName) ?? null;
-  }, [location.pathname, isHome]);
 
-  // BORRAMOS EL CONSOLE.LOG QUE MOLESTA EN LA CONSOLA
-  // useEffect(() => {
-  //   console.log("ACTIVE CATEGORY:", activeCategory?.name);
-  // }, [activeCategory]);
+    // 3. Buscamos la categoría por nombre O por id (por si acaso)
+    return CATEGORIES.find((cat) => cat.name === sectionName || cat.id === sectionName) ?? null;
+  }, [location.pathname, isHome]);
 
   useEffect(() => {
     const isTouch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -74,11 +69,14 @@ const Studio: React.FC = () => {
     return () => window.removeEventListener('mousemove', move);
   }, []);
 
-  const handleNavClick = useCallback((sectionName: string) => {
-    const path = SECTION_TO_PATH[sectionName] ?? '/';
-    navigate(path);
-    setSelectedProject(null);
-  }, [navigate]);
+  const handleNavClick = useCallback(
+    (sectionName: string) => {
+      const path = SECTION_TO_PATH[sectionName] ?? '/';
+      navigate(path);
+      setSelectedProject(null);
+    },
+    [navigate]
+  );
 
   const handleGoHome = useCallback(() => {
     navigate('/');
@@ -87,42 +85,40 @@ const Studio: React.FC = () => {
 
   const handleProjectCardClick = useCallback(
     (project: Project) => {
-     if (activeCategory?.name !== StudioSection.STRUCTURE) {
-      setSelectedProject(project);
-    }
-  },
-  [activeCategory]
-)
-;
+      if (activeCategory?.name !== StudioSection.STRUCTURE) {
+        setSelectedProject(project);
+      }
+    },
+    [activeCategory]
+  );
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatMessage.trim()) return;
     const userMsg = chatMessage;
-    setChatHistory(prev => [...prev, { role: 'user', text: userMsg }]);
+    setChatHistory((prev) => [...prev, { role: 'user', text: userMsg }]);
     setChatMessage('');
     setIsTyping(true);
     const response = await askStudioAssistant(userMsg);
-    setChatHistory(prev => [...prev, { role: 'assistant', text: response || '' }]);
+    setChatHistory((prev) => [...prev, { role: 'assistant', text: response || '' }]);
     setIsTyping(false);
   };
 
-    const isDarkBackground =
-  activeCategory?.name === StudioSection.ENQUIRY || isHome;
-  
+  const isDarkBackground = activeCategory?.name === StudioSection.ENQUIRY || isHome;
+
   return (
     <div
       className={`min-h-screen w-screen transition-colors duration-700 
-        ${activeCategory?.name === StudioSection.ENQUIRY 
-          ? 'bg-black' 
-          : isHome 
-            ? 'bg-transparent' 
-            : 'bg-white'}
+        ${
+          activeCategory?.name === StudioSection.ENQUIRY
+            ? 'bg-black'
+            : isHome
+              ? 'bg-transparent'
+              : 'bg-white'
+        }
         text-black overflow-hidden relative z-0`}
     >
-      <h1 className="sr-only">
-        DB+ Architecture | Expert Design, BIM & Planning Services
-      </h1>
+      <h1 className="sr-only">DB+ Architecture | Expert Design, BIM & Planning Services</h1>
 
       {isHome && (
         <div className="relative h-screen">
@@ -130,31 +126,49 @@ const Studio: React.FC = () => {
             videoUrl="https://res.cloudinary.com/dwealmbfi/video/upload/v1771095957/Gen-3_Alpha_Turbo_1476360428_usando_el_sketch_de_Cropped_-_scketch_1_M_5_jjwom8.mp4"
             onVideoLoaded={() => {}}
           />
+
+          {/* NEW: DB+ Architecture · Planning · Design — solo desktop, abajo centrado, negro */}
+          <div
+            className="hidden md:flex absolute inset-x-0 bottom-8 justify-center pointer-events-none select-none z-10"
+            aria-hidden="true"
+          >
+            <span className="text-black font-light tracking-[0.15em] whitespace-nowrap text-2xl lg:text-3xl xl:text-4xl">
+              DB<span className="font-normal">+</span> Architecture · Planning · Design
+            </span>
+          </div>
+
           <div className="absolute bottom-16 left-6 right-6 md:left-16 md:right-auto md:max-w-xl z-20 text-white">
-            <p className="text-sm tracking-[0.3em] uppercase text-white/70 mb-3">Corby, Northamptonshire</p>
+            <p className="text-sm tracking-[0.3em] uppercase text-white/70 mb-3">
+              Corby, Northamptonshire
+            </p>
             <h2 className="text-3xl md:text-5xl font-light leading-tight mb-4">
               Full‑service architecture practice, from planning permission to completed build.
             </h2>
             <p className="text-base md:text-lg text-white/80 mb-6 max-w-lg">
-              DB+ designs extensions, new builds and full architectural projects across Corby and a 20‑mile radius, backed by BIM‑led technical delivery and RIBA/ARB‑registered expertise.
+              DB+ designs extensions, new builds and full architectural projects across Corby and a
+              20‑mile radius, backed by BIM‑led technical delivery and RIBA/ARB‑registered
+              expertise.
             </p>
             <div className="flex flex-wrap gap-4 items-center">
-              <button onClick={() => navigate('/enquiry')} className="bg-white text-black px-6 py-3 rounded-full text-sm font-semibold hover:bg-red-600 hover:text-white transition-all">
+              <button
+                onClick={() => navigate('/enquiry')}
+                className="bg-white text-black px-6 py-3 rounded-full text-sm font-semibold hover:bg-red-600 hover:text-white transition-all"
+              >
                 Start your project
               </button>
-             </div>
+            </div>
           </div>
         </div>
       )}
 
       <div className="relative z-10">
-        <Header 
+        <Header
           onNavClick={handleNavClick}
           onGoHomeClick={handleGoHome}
           isDarkBackground={isDarkBackground}
         />
 
-       {activeCategory && (
+        {activeCategory && (
           <SectionView
             category={activeCategory}
             onProjectClick={handleProjectCardClick}
@@ -178,30 +192,45 @@ const Studio: React.FC = () => {
           </>
         )}
 
-        <ProjectModal
-          project={selectedProject}
-          onClose={() => setSelectedProject(null)}
-        />
+        <ProjectModal project={selectedProject} onClose={() => setSelectedProject(null)} />
 
         {/* WIDGET DE CHAT (DB+ Assistant) */}
         <div className="fixed bottom-8 right-8" style={{ zIndex: 60 }}>
           {!isChatOpen ? (
-            <button 
+            <button
               onClick={() => setIsChatOpen(true)}
               className="bg-black text-white p-4 rounded-full shadow-2xl hover:scale-110 transition-all flex items-center gap-2"
             >
               <MessageSquare className="w-6 h-6" />
             </button>
           ) : (
-            <div className="bg-white/90 backdrop-blur-xl w-80 md:w-96 shadow-2xl rounded-2xl flex flex-col border border-white/20 overflow-hidden" style={{ height: '500px' }}>
+            <div
+              className="bg-white/90 backdrop-blur-xl w-80 md:w-96 shadow-2xl rounded-2xl flex flex-col border border-white/20 overflow-hidden"
+              style={{ height: '500px' }}
+            >
               <div className="bg-black p-4 text-white flex justify-between items-center">
                 <span className="text-xs font-bold tracking-widest uppercase">DB+ Assistant</span>
-                <button onClick={() => setIsChatOpen(false)} className="text-gray-400 hover:text-white">&times;</button>
+                <button
+                  onClick={() => setIsChatOpen(false)}
+                  className="text-gray-400 hover:text-white"
+                >
+                  &times;
+                </button>
               </div>
               <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scroll bg-gray-50/50">
                 {chatHistory.map((msg, i) => (
-                  <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`p-3 rounded-xl text-xs font-medium leading-relaxed ${msg.role === 'user' ? 'bg-black text-white rounded-br-none' : 'bg-white border border-gray-100 text-gray-700 shadow-sm rounded-bl-none'}`} style={{ maxWidth: '80%' }}>
+                  <div
+                    key={i}
+                    className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                  >
+                    <div
+                      className={`p-3 rounded-xl text-xs font-medium leading-relaxed ${
+                        msg.role === 'user'
+                          ? 'bg-black text-white rounded-br-none'
+                          : 'bg-white border border-gray-100 text-gray-700 shadow-sm rounded-bl-none'
+                      }`}
+                      style={{ maxWidth: '80%' }}
+                    >
                       {msg.text}
                     </div>
                   </div>
@@ -220,7 +249,13 @@ const Studio: React.FC = () => {
               </div>
               <form onSubmit={handleSendMessage} className="p-4 border-t border-gray-100 bg-white">
                 <div className="relative">
-                  <input type="text" value={chatMessage} onChange={(e) => setChatMessage(e.target.value)} placeholder="Enquire about services..." className="w-full pl-4 pr-10 py-2 bg-gray-100 rounded-sm text-xs focus:outline-none focus:ring-1 focus:ring-black" />
+                  <input
+                    type="text"
+                    value={chatMessage}
+                    onChange={(e) => setChatMessage(e.target.value)}
+                    placeholder="Enquire about services..."
+                    className="w-full pl-4 pr-10 py-2 bg-gray-100 rounded-sm text-xs focus:outline-none focus:ring-1 focus:ring-black"
+                  />
                   <button type="submit" className="absolute right-2 top-2 p-1 text-black">
                     <Send className="w-3 h-3" />
                   </button>
