@@ -168,9 +168,17 @@ const SectionView: React.FC<SectionViewProps> = ({
   const navigate = useNavigate();
 
   // Estados de animación y UI
- // Añadimos un valor por defecto por si 'category' llega vacío
-const [displayedCategory, setDisplayedCategory] =
-    useState<CategoryGroup>(category || { id: 'Building Intelligence', name: 'Building Intelligence', description: '', imageUrl: '', projects: [] });
+  // Añadimos un valor por defecto por si 'category' llega vacío
+  const [displayedCategory, setDisplayedCategory] =
+    useState<CategoryGroup>(
+      category || {
+        id: "Building Intelligence",
+        name: "Building Intelligence",
+        description: "",
+        imageUrl: "",
+        projects: [],
+      }
+    );
 
   const [showDB, setShowDB] = useState(false);
   const [showPlus, setShowPlus] = useState(false);
@@ -200,7 +208,7 @@ const [displayedCategory, setDisplayedCategory] =
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  // Estados para navegación enBuilding Intelligence
+  // Estados para navegación en Building Intelligence
   const [currentTechNodes, setCurrentTechNodes] =
     useState<TechNode[]>(homeInsightRootNodes);
 
@@ -283,15 +291,17 @@ const [displayedCategory, setDisplayedCategory] =
   }, [displayedCategory.name]);
 
   // Building Intelligence: al entrar, reseteamos la navegación
- useEffect(() => {
-  if (displayedCategory.name === "Building Intelligence") {
-    setStage("gallery");
-    setShowGalleryItems(true);
-    setCurrentTechNodes(homeInsightRootNodes);
-    setTechHistory([]);
-    setActiveArticle(null);
-  }
-}, [displayedCategory.name]);
+  // NOTA: no forzamos stage "gallery" aquí; lo hace startSequence() a los 1700ms
+  // igual que en el resto de secciones, para que el vuelo de DB+ → nombre
+  // se vea completo y luego transicione suavemente a la vista de galería.
+  useEffect(() => {
+    if (displayedCategory.name === "Building Intelligence") {
+      setShowGalleryItems(true);
+      setCurrentTechNodes(homeInsightRootNodes);
+      setTechHistory([]);
+      setActiveArticle(null);
+    }
+  }, [displayedCategory.name]);
 
   useEffect(() => {
     if (displayedCategory.name !== "Building Intelligence") {
@@ -315,9 +325,9 @@ const [displayedCategory, setDisplayedCategory] =
     displayedCategory.name === StudioSection.BEHIND_DB;
   const isProjectJourney =
     displayedCategory.name === StudioSection.PROJECT_JOURNEY;
-const isBuildingIntelligence =
-  displayedCategory?.id === "Building Intelligence" || 
-  displayedCategory?.name === "Building Intelligence";
+  const isBuildingIntelligence =
+    displayedCategory?.id === "Building Intelligence" ||
+    displayedCategory?.name === "Building Intelligence";
 
   const scaleTarget =
     typeof window !== "undefined" && window.innerWidth >= 768 ? 0.5 : 0.4;
@@ -1133,20 +1143,19 @@ const isBuildingIntelligence =
             >
               {/* SECCIÓN Building Intelligence */}
               {isBuildingIntelligence && (
-  <div className="mb-12">
+                <div className="mb-12">
+                  <div
+                    className="text-black font-normal text-lg md:text-xl leading-tight px-4 sm:px-10 mb-8"
+                    dangerouslySetInnerHTML={{
+                      __html: displayedCategory.description,
+                    }}
+                  />
 
-    <div
-      className="text-black font-normal text-lg md:text-xl leading-tight px-4 sm:px-10 mb-8"
-      dangerouslySetInnerHTML={{
-        __html: displayedCategory.description,
-      }}
-    />
+                  <div className="px-4 sm:px-10 mb-12">
+                    <BuildingIntelligenceAssistant />
+                  </div>
 
-<div className="px-4 sm:px-10 mb-12">
-  <BuildingIntelligenceAssistant />
-</div>
-
-    <div className="px-4 sm:px-10">
+                  <div className="px-4 sm:px-10">
                     {(techHistory.length > 0 || activeArticle) && (
                       <button
                         onClick={handleTechGoBack}
