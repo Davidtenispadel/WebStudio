@@ -277,6 +277,15 @@ const SectionView: React.FC<SectionViewProps> = ({
     }
   }, [category, displayedCategory.id]);
 
+  // NUEVO: siempre que cambia la sección, hacer scroll al principio
+  // (así al entrar en Building Intelligence o en cualquier otra
+  //  se ve el comienzo de la sección: párrafo 1, párrafo 2, AI Assistant…)
+  useEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [displayedCategory.id]);
+
   useEffect(() => {
     if (displayedCategory.name === StudioSection.ENQUIRY) {
       setStage("gallery");
@@ -300,6 +309,11 @@ const SectionView: React.FC<SectionViewProps> = ({
       setCurrentTechNodes(homeInsightRootNodes);
       setTechHistory([]);
       setActiveArticle(null);
+
+      // Aseguramos scroll al principio al entrar en Building Intelligence
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = 0;
+      }
     }
   }, [displayedCategory.name]);
 
