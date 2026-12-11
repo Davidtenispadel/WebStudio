@@ -18,7 +18,6 @@ const BuildingIntelligenceAssistant: React.FC = () => {
     try {
       const res = await fetch(`${API_ENDPOINT}?job_id=${jobId}`, { method: 'GET' });
       
-      // 🛡️ BLINDAJE: Evitar el error "Unexpected token '<'"
       const rawText = await res.text();
       let data: any = null;
       try { data = rawText ? JSON.parse(rawText) : null; } catch { data = null; }
@@ -31,7 +30,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
 
       if (data.state === 'pending') {
         setLoadingStage(data.stage === 'searching' ? 'Searching PDFs...' : 'Writing response...');
-        setTimeout(() => pollResult(jobId, isReport), 2000); // Consultar cada 2 segundos
+        setTimeout(() => pollResult(jobId, isReport), 2000);
       } else if (data.state === 'done') {
         const result = data.result;
         if (result.type === 'chat') {
@@ -74,7 +73,6 @@ const BuildingIntelligenceAssistant: React.FC = () => {
         }),
       });
 
-      // 🛡️ BLINDAJE también en el POST
       const rawText = await response.text();
       let data: any = null;
       try { data = rawText ? JSON.parse(rawText) : null; } catch { data = null; }
@@ -91,10 +89,10 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#111] text-white rounded-3xl p-4 md:p-8 shadow-2xl border border-white/10 flex flex-col h-[800px]">
+    <div className="bg-white text-black rounded-3xl p-4 md:p-8 shadow-2xl border border-black/10 flex flex-col h-[800px]">
       <div className="mb-4">
         <h2 className="text-2xl md:text-4xl font-light mb-2">DB+ Analyst Chat</h2>
-        <p className="text-white/60 text-sm">Discuss your requirements quickly. Generate a formal report at the end.</p>
+        <p className="text-black/60 text-sm">Discuss your requirements quickly. Generate a formal report at the end.</p>
       </div>
 
       <div className="flex-1 overflow-y-auto pr-4 space-y-6 custom-scroll mb-4">
@@ -103,21 +101,21 @@ const BuildingIntelligenceAssistant: React.FC = () => {
             {msg.role === 'user' ? (
               <div className="bg-red-600 text-white px-5 py-3 rounded-2xl rounded-br-none max-w-[80%] font-medium">{msg.text}</div>
             ) : msg.type === 'chat' ? (
-              <div className="bg-white/10 border border-white/10 rounded-2xl rounded-bl-none p-4 max-w-[80%] text-white/90 leading-relaxed">
+              <div className="bg-black/5 border border-black/10 rounded-2xl rounded-bl-none p-4 max-w-[80%] text-black/90 leading-relaxed">
                 {msg.text}
               </div>
             ) : (
-              <div className="bg-white/5 border border-white/10 rounded-2xl rounded-bl-none p-6 w-full max-w-[95%]">
-                <div className="mb-4 pb-4 border-b border-white/10">
-                  <h3 className="text-red-400 font-semibold mb-2">Comprehensive Report</h3>
-                  <p className="text-white/90 leading-relaxed text-sm">{msg.data?.summary}</p>
+              <div className="bg-black/5 border border-black/10 rounded-2xl rounded-bl-none p-6 w-full max-w-[95%]">
+                <div className="mb-4 pb-4 border-b border-black/10">
+                  <h3 className="text-red-600 font-semibold mb-2">Comprehensive Report</h3>
+                  <p className="text-black/90 leading-relaxed text-sm">{msg.data?.summary}</p>
                 </div>
                 {msg.data?.scenarios?.map((s: any, idx: number) => (
-                  <div key={idx} className="bg-black/30 rounded-xl p-4 mb-4 border border-white/5">
-                    <h4 className="text-red-400 font-bold mb-1">{s.scenario}</h4>
-                    <p className="text-xs text-white/60 mb-2">Applies when: {s.applies_when}</p>
-                    <p className="text-white font-medium mb-2">{s.requirement}</p>
-                    <blockquote className="text-xs text-white/50 border-l-2 border-red-500 pl-3 italic">"{s.quote}"</blockquote>
+                  <div key={idx} className="bg-black/5 rounded-xl p-4 mb-4 border border-black/5">
+                    <h4 className="text-red-600 font-bold mb-1">{s.scenario}</h4>
+                    <p className="text-xs text-black/60 mb-2">Applies when: {s.applies_when}</p>
+                    <p className="text-black font-medium mb-2">{s.requirement}</p>
+                    <blockquote className="text-xs text-black/50 border-l-2 border-red-500 pl-3 italic">"{s.quote}"</blockquote>
                   </div>
                 ))}
               </div>
@@ -127,33 +125,33 @@ const BuildingIntelligenceAssistant: React.FC = () => {
 
         {loading && (
           <div className="flex justify-start">
-            <div className="bg-white/5 border border-white/10 rounded-2xl rounded-bl-none p-4 flex items-center gap-3">
+            <div className="bg-black/5 border border-black/10 rounded-2xl rounded-bl-none p-4 flex items-center gap-3">
               <div className="w-5 h-5 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
-              <span className="text-white/70 text-sm">{loadingStage}</span>
+              <span className="text-black/70 text-sm">{loadingStage}</span>
             </div>
           </div>
         )}
         <div ref={scrollRef} />
       </div>
 
-      {error && <div className="mb-3 p-3 bg-red-500/20 text-red-200 text-xs rounded-lg text-center">{error}</div>}
+      {error && <div className="mb-3 p-3 bg-red-500/10 text-red-700 text-xs rounded-lg text-center">{error}</div>}
 
-      <div className="pt-4 border-t border-white/10 flex flex-col gap-3">
+      <div className="pt-4 border-t border-black/10 flex flex-col gap-3">
         <div className="flex gap-2">
           <input
             type="text" value={question} onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && ask(false)}
             placeholder="Ask a quick question..."
-            className="flex-1 p-3 rounded-xl bg-white/5 border border-white/20 text-white outline-none focus:ring-2 focus:ring-red-500/50"
+            className="flex-1 p-3 rounded-xl bg-black/5 border border-black/20 text-black placeholder-black/40 outline-none focus:ring-2 focus:ring-red-500/50"
             disabled={loading}
           />
-          <button onClick={() => ask(false)} disabled={loading || !question.trim()} className="px-6 py-3 bg-red-600 rounded-xl hover:bg-red-700 transition font-medium disabled:opacity-50">Send</button>
+          <button onClick={() => ask(false)} disabled={loading || !question.trim()} className="px-6 py-3 bg-red-600 text-white rounded-xl hover:bg-red-700 transition font-medium disabled:opacity-50">Send</button>
         </div>
 
         {history.filter(m => m.role === 'user').length >= 1 && (
           <button
             onClick={() => ask(true)} disabled={loading}
-            className="w-full py-3 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl transition text-sm font-medium flex items-center justify-center gap-2"
+            className="w-full py-3 bg-black/5 hover:bg-black/10 border border-black/20 rounded-xl transition text-sm font-medium flex items-center justify-center gap-2"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
             Generate Comprehensive Final Report
