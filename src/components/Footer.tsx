@@ -14,9 +14,9 @@ const Footer: React.FC = () => {
           </div>
 
           <p className="text-white/60 leading-relaxed">
-            DB+ Architecture, Planning & Design — architectural design,
-            BIM coordination and planning services for extensions,
-            new builds and residential projects.
+            DB + Architecture · Planning · Design 
+            Architectural design, BIM coordination and planning 
+            services for extensions, new builds and residential projects
           </p>
         </div>
 
