@@ -10,10 +10,10 @@ interface SiteOverviewProps {
 // src/routes.ts (SECTION_TO_PATH) — update here if a route changes.
 const SITE_INDEX = [
   {
-    title: 'Home Insight',
-    path: '/home-insight',
-    description: 'Technical guides and free calculators on home energy systems — solar, batteries, wind and more.',
-  },
+  title: 'Building Intelligence',
+  path: '/building-intelligence',
+  description: 'Planning guidance, AI-powered tools and interactive calculators for building and energy decisions.',
+},
   {
     title: 'Project Journey',
     path: '/project-journey',
