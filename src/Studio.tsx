@@ -137,7 +137,7 @@ const Studio: React.FC = () => {
           activeCategory?.name === StudioSection.ENQUIRY
             ? 'bg-black'
             : isHome
-              ? 'bg-white' // Cambiado a bg-white por si el fondo antes era el video
+              ? 'bg-white'
               : 'bg-white'
         }
         text-black overflow-hidden relative z-0`}
@@ -146,7 +146,7 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-neutral-900"> 
-          {/* FONDO OSCURO POR DEFECTO PARA EL HERO (ya que quitamos el video) */}
+          {/* FONDO OSCURO POR DEFECTO PARA EL HERO */}
           
           {/* HERO TITLE */}
           <div className="hidden md:flex absolute inset-0 items-center justify-center pointer-events-none select-none z-10">
@@ -213,9 +213,7 @@ const Studio: React.FC = () => {
 
                 <div className="md:col-span-4 lg:col-span-4 md:col-start-7">
                   <p className="text-sm md:text-base text-white/80 leading-relaxed max-w-md md:ml-auto">
-                    DB+ designs extensions, new builds and full architectural projects
-                    across Corby and a 20‑mile radius, backed by BIM‑led technical
-                    delivery and RIBA/ARB‑registered expertise.
+                    DB+ designs extensions, new builds and full architectural projects across Northamptonshire, backed by BIM‑led technical delivery and RIBA/ARB‑registered expertise.
                   </p>
                 </div>
 
