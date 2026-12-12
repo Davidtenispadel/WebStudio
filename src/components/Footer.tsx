@@ -14,8 +14,9 @@ const Footer: React.FC = () => {
           </div>
 
           <p className="text-white/60 leading-relaxed">
-            DB+ Design & Management — architectural design, BIM and planning
-            services for extensions, new builds and full residential projects.
+            DB+ Architecture, Planning & Design — architectural design,
+            BIM coordination and planning services for extensions,
+            new builds and residential projects.
           </p>
         </div>
 
@@ -84,8 +85,8 @@ const Footer: React.FC = () => {
       </div>
 
       <div className="border-t border-white/10 py-6 text-center text-xs text-white/40">
-        © {year} DB+ Design & Management. Serving Corby, Kettering,
-        Wellingborough and surrounding Northamptonshire.
+        © {year} DB+ Architecture, Planning & Design. Serving Corby,
+        Kettering, Wellingborough and surrounding Northamptonshire.
       </div>
     </footer>
   );
