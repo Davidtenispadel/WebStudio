@@ -6,7 +6,6 @@ import HomeContent from './components/HomeContent';
 import SiteOverview from './components/SiteOverview';
 import ProjectModal from './components/ProjectModal';
 import SectionView from './components/SectionView';
-import VideoBackground from './components/VideoBackground';
 import { CATEGORIES } from './constants';
 import { Project, CategoryGroup, StudioSection } from './types';
 import { PATH_TO_SECTION, SECTION_TO_PATH } from './routes';
@@ -43,8 +42,8 @@ const Studio: React.FC = () => {
     setHeroShowName(false);
 
     const t1 = setTimeout(() => setHeroShowDB(true), 100);
-    const t2 = setTimeout(() => setHeroShowPlus(true), 350); // DB + 250ms
-    const t3 = setTimeout(() => setHeroShowName(true), 550); // DB + 450ms
+    const t2 = setTimeout(() => setHeroShowPlus(true), 350);
+    const t3 = setTimeout(() => setHeroShowName(true), 550);
 
     return () => {
       clearTimeout(t1);
@@ -138,7 +137,7 @@ const Studio: React.FC = () => {
           activeCategory?.name === StudioSection.ENQUIRY
             ? 'bg-black'
             : isHome
-              ? 'bg-transparent'
+              ? 'bg-white' // Cambiado a bg-white por si el fondo antes era el video
               : 'bg-white'
         }
         text-black overflow-hidden relative z-0`}
@@ -146,23 +145,15 @@ const Studio: React.FC = () => {
       <h1 className="sr-only">DB+ Architecture | Expert Design, BIM & Planning Services</h1>
 
       {isHome && (
-        <div className="relative h-screen overflow-hidden">
-          <VideoBackground
-            videoUrl="https://res.cloudinary.com/dwealmbfi/video/upload/v1771095957/Gen-3_Alpha_Turbo_1476360428_usando_el_sketch_de_Cropped_-_scketch_1_M_5_jjwom8.mp4"
-            onVideoLoaded={() => {}}
-          />
-
-          {/* ===== HERO TITLE =====
-              Mismo "vuelo" de entrada que SectionView.tsx:
-                · DB sube desde abajo (1000ms, cubic-bezier(0.23,1,0.32,1))
-                · + aparece con scale + rotación (700ms, a los 250ms)
-                · Nombre entra desde la izquierda (700ms, a los 450ms)
-              PERO se queda grande y centrado (no vuela a la esquina ni se escala). */}
+        <div className="relative h-screen overflow-hidden bg-neutral-900"> 
+          {/* FONDO OSCURO POR DEFECTO PARA EL HERO (ya que quitamos el video) */}
+          
+          {/* HERO TITLE */}
           <div className="hidden md:flex absolute inset-0 items-center justify-center pointer-events-none select-none z-10">
             <div className="flex items-center gap-10 lg:gap-16">
               <div className="flex items-center gap-3 shrink-0">
                 <h2
-                  className={`font-light tracking-tighter text-black transition-all ${
+                  className={`font-light tracking-tighter text-white transition-all ${
                     heroShowDB
                       ? 'opacity-100 translate-y-0'
                       : 'opacity-0 translate-y-20'
@@ -178,7 +169,7 @@ const Studio: React.FC = () => {
                 </h2>
 
                 <span
-                  className={`text-7xl lg:text-8xl font-thin text-black transition-all ${
+                  className={`text-7xl lg:text-8xl font-thin text-white transition-all ${
                     heroShowPlus
                       ? 'opacity-100 scale-100 rotate-0'
                       : 'opacity-0 scale-0 rotate-45'
@@ -197,7 +188,7 @@ const Studio: React.FC = () => {
                   opacity: heroShowName ? 1 : 0,
                 }}
               >
-                <span className="text-3xl lg:text-4xl xl:text-5xl tracking-[0.15em] font-light text-black block leading-none whitespace-nowrap">
+                <span className="text-3xl lg:text-4xl xl:text-5xl tracking-[0.15em] font-light text-white block leading-none whitespace-nowrap">
                   Architecture <span className="opacity-60">·</span> Planning{' '}
                   <span className="opacity-60">·</span> Design
                 </span>
@@ -205,11 +196,10 @@ const Studio: React.FC = () => {
             </div>
           </div>
 
-          {/* HERO BOTTOM — repartido en el ancho, pegado abajo */}
+          {/* HERO BOTTOM */}
           <div className="absolute inset-x-0 bottom-6 md:bottom-8 z-20 text-white px-6 md:px-16">
             <div className="max-w-7xl mx-auto">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-end">
-                {/* Columna 1: ubicación + titular */}
                 <div className="md:col-span-6 lg:col-span-5">
                   <p className="text-[10px] md:text-xs tracking-[0.3em] uppercase text-white/70 mb-3">
                     Corby, Northamptonshire
@@ -221,7 +211,6 @@ const Studio: React.FC = () => {
                   </h2>
                 </div>
 
-                {/* Columna 2: párrafo */}
                 <div className="md:col-span-4 lg:col-span-4 md:col-start-7">
                   <p className="text-sm md:text-base text-white/80 leading-relaxed max-w-md md:ml-auto">
                     DB+ designs extensions, new builds and full architectural projects
@@ -230,7 +219,6 @@ const Studio: React.FC = () => {
                   </p>
                 </div>
 
-                {/* Columna 3: CTA */}
                 <div className="md:col-span-2 lg:col-span-3 flex md:justify-end">
                   <button
                     onClick={() => navigate('/enquiry')}
@@ -272,6 +260,7 @@ const Studio: React.FC = () => {
 
         <ProjectModal project={selectedProject} onClose={() => setSelectedProject(null)} />
 
+        {/* WIDGET DE CHAT */}
         <div className="fixed bottom-8 right-8" style={{ zIndex: 60 }}>
           {!isChatOpen ? (
             <button
