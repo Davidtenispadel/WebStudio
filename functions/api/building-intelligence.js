@@ -25,7 +25,8 @@ export async function onRequest(context) {
       method: method,
       headers: {
         "Content-Type": "application/json",
-        "x-db-secret": env.SHARED_SECRET 
+        "x-db-secret": env.SHARED_SECRET,
+        "ngrok-skip-browser-warning": "true" // <--- LÍNEA AÑADIDA AQUÍ
       },
       body: body
     });
