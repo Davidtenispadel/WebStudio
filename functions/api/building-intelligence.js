@@ -26,7 +26,8 @@ export async function onRequest(context) {
       headers: {
         "Content-Type": "application/json",
         "x-db-secret": env.SHARED_SECRET,
-        "ngrok-skip-browser-warning": "true" // <--- LÍNEA AÑADIDA AQUÍ
+        "ngrok-skip-browser-warning": "true", // Cabecera 1
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DB-Bridge" // Cabecera 2 (Añadida)
       },
       body: body
     });
