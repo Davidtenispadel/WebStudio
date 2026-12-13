@@ -39,8 +39,12 @@ const BuildingIntelligenceAssistant: React.FC = () => {
           setHistory(prev => [...prev, { role: "assistant", type: "report", data: result.data }]);
         }
         setLoading(false);
+      } else if (data.state === 'error') {
+        // AQUI ATRAPAMOS EL ERROR REAL QUE VIENE DE TU SERVIDOR LOCAL
+        setError(`Error del servidor local: ${data.result?.error || "Desconocido"}`);
+        setLoading(false);
       } else {
-        setError("La IA falló al generar una respuesta válida.");
+        setError(`Estado inesperado de la IA: ${data.state}`);
         setLoading(false);
       }
     } catch (err) {
