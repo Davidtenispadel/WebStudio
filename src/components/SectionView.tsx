@@ -627,7 +627,7 @@ const SectionView: React.FC<SectionViewProps> = ({
         }}
       >
         <div
-          className="flex items-center gap-16 md:gap-24 lg:gap-40 transition-all shrink-0"
+          className="flex items-center gap-16 md:gap-16 lg:gap-40 transition-all shrink-0"
           style={{
             transitionTimingFunction: "cubic-bezier(0.77, 0, 0.175, 1)",
             transitionDuration: "1000ms",
