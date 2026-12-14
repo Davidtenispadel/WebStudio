@@ -72,11 +72,17 @@ const Header: React.FC<HeaderProps> = ({
   const handleDbPlusLogoClick = () => {
     playClickSound();
     if (isMobile) {
-      // En móvil: abre/cierra el menú como el botón hamburguesa
       setIsMenuOpen((prev) => !prev);
     } else {
       onGoHomeClick();
     }
+  };
+
+  // Va a la portada y cierra el menú (para el título del menú móvil)
+  const handleMobileHeaderHome = () => {
+    playClickSound();
+    onGoHomeClick();
+    setIsMenuOpen(false);
   };
 
   const navLinkColorClass = isDarkBackground
@@ -88,8 +94,6 @@ const Header: React.FC<HeaderProps> = ({
   const buttonPadding = isLandscape ? 'py-1' : 'py-2';
   const buttonTextSize = isLandscape ? 'text-xs' : 'text-base';
   const buttonGap = isLandscape ? 'gap-0' : 'gap-1';
-  const logoSize = isLandscape ? 'text-lg' : 'text-2xl';
-  const logoSymbolSize = isLandscape ? 'text-base' : 'text-xl';
   const containerPadding = isLandscape ? 'p-2' : 'p-4';
   const navPadding = isLandscape ? 'p-2 pt-1' : 'p-4 pt-3';
 
@@ -114,7 +118,7 @@ const Header: React.FC<HeaderProps> = ({
             <span className={`text-2xl font-thin transition-colors ${isDarkBackground ? 'text-white/50' : 'text-gray-400'}`}>+</span>
           </div>
 
-          {/* DESKTOP NAV - todas las categorías, incluida Enquiry */}
+          {/* DESKTOP NAV */}
           <nav className="hidden md:flex items-center gap-10 text-[12px] tracking-[0.15em] font-light">
             {CATEGORIES.map((category) => (
               <button
@@ -157,14 +161,18 @@ const Header: React.FC<HeaderProps> = ({
           WebkitOverflowScrolling: 'touch',
         }}
       >
+        {/* Cabecera del menú móvil: DB+ Architecture · Planning · Design → clicable, va a portada */}
         <div className={`flex items-center justify-between gap-2 border-b border-black/5 ${containerPadding}`}>
-          <span
-            className={`${
-              isLandscape ? 'text-[9px]' : 'text-[10px]'
-            } font-light tracking-[0.04em] text-black leading-tight whitespace-normal`}
+          <button
+            type="button"
+            onClick={handleMobileHeaderHome}
+            className={`text-left ${
+              isLandscape ? 'text-[11px]' : 'text-xs'
+            } font-light tracking-[0.03em] text-black leading-tight whitespace-normal hover:text-red-600 active:scale-95 transition-all`}
+            aria-label="Go to home page"
           >
             DB<span className="text-black font-normal">+</span> Architecture · Planning · Design
-          </span>
+          </button>
           <button
             onClick={handleCloseMenuClick}
             className="p-1.5 rounded-full hover:bg-gray-100 active:scale-90 transition-all duration-75 shrink-0"
