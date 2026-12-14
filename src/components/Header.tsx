@@ -165,7 +165,7 @@ const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={handleMobileHeaderHome}
             className={`text-left ${
-              isLandscape ? 'text-xs' : 'text-sm'
+              isLandscape ? 'text-[13px]' : 'text-[15px]'
             } font-light tracking-[0.03em] text-black leading-tight whitespace-normal hover:text-red-600 active:scale-95 transition-all`}
             aria-label="Go to home page"
           >
