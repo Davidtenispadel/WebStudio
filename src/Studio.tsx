@@ -146,8 +146,8 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-neutral-900">
-          {/* HERO TITLE — una sola línea en móvil también */}
-          <div className="flex absolute inset-0 items-start md:items-center justify-center pointer-events-none select-none z-10 px-3 md:px-0 pt-28 md:pt-0">
+          {/* HERO TITLE — una sola línea en móvil, un poco más abajo */}
+          <div className="flex absolute inset-0 items-start md:items-center justify-center pointer-events-none select-none z-10 px-3 md:px-0 pt-36 md:pt-0">
             <div className="flex flex-row items-baseline md:items-center gap-1.5 md:gap-10 lg:gap-16 max-w-full">
               <div className="flex items-center gap-0.5 md:gap-3 shrink-0">
                 <h2
@@ -185,7 +185,7 @@ const Studio: React.FC = () => {
                   opacity: heroShowName ? 1 : 0,
                 }}
               >
-                <span className="block text-left text-[15px] sm:text-base md:text-3xl lg:text-4xl xl:text-5xl tracking-[0.04em] md:tracking-[0.15em] font-light text-white leading-none whitespace-nowrap">
+                <span className="block text-left text-base sm:text-lg md:text-3xl lg:text-4xl xl:text-5xl tracking-[0.03em] md:tracking-[0.15em] font-light text-white leading-none whitespace-nowrap">
                   Architecture <span className="opacity-60">·</span> Planning{' '}
                   <span className="opacity-60">·</span> Design
                 </span>
