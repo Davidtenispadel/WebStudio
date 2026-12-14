@@ -19,7 +19,7 @@ const Header: React.FC<HeaderProps> = ({
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
   const [isLandscape, setIsLandscape] = useState(false);
-  
+
   const clickSoundRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -72,12 +72,12 @@ const Header: React.FC<HeaderProps> = ({
   const handleDbPlusLogoClick = () => {
     playClickSound();
     if (isMobile) {
-    // En móvil: abre/cierra el menú como el botón hamburguesa
-    setIsMenuOpen((prev) => !prev);
-  } else {
-    onGoHomeClick();
-  }
-};
+      // En móvil: abre/cierra el menú como el botón hamburguesa
+      setIsMenuOpen((prev) => !prev);
+    } else {
+      onGoHomeClick();
+    }
+  };
 
   const navLinkColorClass = isDarkBackground
     ? 'text-white/70 hover:text-white'
@@ -140,39 +140,39 @@ const Header: React.FC<HeaderProps> = ({
 
       {/* MOBILE SIDE MENU */}
       <div
-  className="fixed top-0 left-0 bg-white shadow-xl transition-transform duration-500 ease-in-out md:hidden"
-  style={{
-    zIndex: 10000,
-    transform: isMenuOpen && isMobile ? 'translateX(0)' : 'translateX(-100%)',
-    top: '96px',            // ← antes: 0. h-24 = 96px (altura del header)
-    left: 0,
-    right: 'auto',
-    bottom: 0,
-    width: menuWidth,
-    maxWidth: menuMaxWidth,
-    minWidth: '200px',
-    backgroundColor: 'white',
-    overflowY: 'auto',
-    overflowX: 'hidden',
-    WebkitOverflowScrolling: 'touch',
-  }}
+        className="fixed top-0 left-0 bg-white shadow-xl transition-transform duration-500 ease-in-out md:hidden"
+        style={{
+          zIndex: 10000,
+          transform: isMenuOpen && isMobile ? 'translateX(0)' : 'translateX(-100%)',
+          top: '96px',
+          left: 0,
+          right: 'auto',
+          bottom: 0,
+          width: menuWidth,
+          maxWidth: menuMaxWidth,
+          minWidth: '200px',
+          backgroundColor: 'white',
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          WebkitOverflowScrolling: 'touch',
+        }}
       >
-        <div className={`flex items-center justify-between border-b border-black/5 ${containerPadding}`}>
-  <span
-    className={`${
-      isLandscape ? 'text-[10px]' : 'text-[11px]'
-    } font-light tracking-[0.08em] text-black leading-tight pr-2 whitespace-nowrap`}
-  >
-    DB<span className="text-black font-normal">+</span> Architecture · Planning · Design
-  </span>
-  <button
-    onClick={handleCloseMenuClick}
-    className="p-1.5 rounded-full hover:bg-gray-100 active:scale-90 transition-all duration-75 shrink-0 ml-1"
-    aria-label="Close menu"
-  >
-    <X className="w-4 h-4" />
-  </button>
-</div>
+        <div className={`flex items-center justify-between gap-2 border-b border-black/5 ${containerPadding}`}>
+          <span
+            className={`${
+              isLandscape ? 'text-[9px]' : 'text-[10px]'
+            } font-light tracking-[0.04em] text-black leading-tight whitespace-normal`}
+          >
+            DB<span className="text-black font-normal">+</span> Architecture · Planning · Design
+          </span>
+          <button
+            onClick={handleCloseMenuClick}
+            className="p-1.5 rounded-full hover:bg-gray-100 active:scale-90 transition-all duration-75 shrink-0"
+            aria-label="Close menu"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
         <nav className={`flex flex-col ${navPadding} ${buttonGap}`}>
           {CATEGORIES.map((category) => (
@@ -191,13 +191,13 @@ const Header: React.FC<HeaderProps> = ({
 
       {/* OVERLAY MÓVIL */}
       <div
-  className={`fixed left-0 right-0 bottom-0 bg-black/50 transition-opacity md:hidden ${
-    isMenuOpen && isMobile ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-  }`}
-  style={{ zIndex: 9000, top: '96px' }}   // ← antes: inset-0
-  onClick={handleOverlayClick}
-  aria-hidden={!isMenuOpen}
-/>
+        className={`fixed left-0 right-0 bottom-0 bg-black/50 transition-opacity md:hidden ${
+          isMenuOpen && isMobile ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+        style={{ zIndex: 9000, top: '96px' }}
+        onClick={handleOverlayClick}
+        aria-hidden={!isMenuOpen}
+      />
     </>
   );
 };
