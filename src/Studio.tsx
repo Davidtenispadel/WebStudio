@@ -24,7 +24,7 @@ const Studio: React.FC = () => {
   const [chatHistory, setChatHistory] = useState<{ role: 'user' | 'assistant'; text: string }[]>([]);
   const [isTyping, setIsTyping] = useState(false);
 
-  // ==== INTRO ANIMATION DEL HERO (misma secuencia que SectionView) ====
+  // ==== INTRO ANIMATION DEL HERO ====
   const [heroShowDB, setHeroShowDB] = useState(false);
   const [heroShowPlus, setHeroShowPlus] = useState(false);
   const [heroShowName, setHeroShowName] = useState(false);
@@ -145,13 +145,11 @@ const Studio: React.FC = () => {
       <h1 className="sr-only">DB+ Architecture | Expert Design, BIM & Planning Services</h1>
 
       {isHome && (
-        <div className="relative h-screen overflow-hidden bg-neutral-900"> 
-          {/* FONDO OSCURO POR DEFECTO PARA EL HERO */}
-          
-          {/* HERO TITLE */}
+        <div className="relative h-screen overflow-hidden bg-neutral-900">
+          {/* HERO TITLE — DB+ mucho más pequeño */}
           <div className="hidden md:flex absolute inset-0 items-center justify-center pointer-events-none select-none z-10">
-            <div className="flex items-center gap-10 lg:gap-16">
-              <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-4 lg:gap-6">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <h2
                   className={`font-light tracking-tighter text-white transition-all ${
                     heroShowDB
@@ -159,7 +157,7 @@ const Studio: React.FC = () => {
                       : 'opacity-0 translate-y-20'
                   }`}
                   style={{
-                    fontSize: '12rem',
+                    fontSize: '4rem',
                     lineHeight: 0.85,
                     transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
                     transitionDuration: '1000ms',
@@ -169,7 +167,7 @@ const Studio: React.FC = () => {
                 </h2>
 
                 <span
-                  className={`text-7xl lg:text-8xl font-thin text-white transition-all ${
+                  className={`text-2xl lg:text-3xl font-thin text-white transition-all ${
                     heroShowPlus
                       ? 'opacity-100 scale-100 rotate-0'
                       : 'opacity-0 scale-0 rotate-45'
@@ -188,7 +186,7 @@ const Studio: React.FC = () => {
                   opacity: heroShowName ? 1 : 0,
                 }}
               >
-                <span className="text-3xl lg:text-4xl xl:text-5xl tracking-[0.15em] font-light text-white block leading-none whitespace-nowrap">
+                <span className="text-lg lg:text-xl xl:text-2xl tracking-[0.15em] font-light text-white block leading-none whitespace-nowrap">
                   Architecture <span className="opacity-60">·</span> Planning{' '}
                   <span className="opacity-60">·</span> Design
                 </span>
