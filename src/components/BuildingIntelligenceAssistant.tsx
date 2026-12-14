@@ -10,9 +10,17 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [loadingStage, setLoadingStage] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { scrollRef.current?.scrollIntoView({ behavior: "smooth" }); }, [history, loading]);
+  // Referencia al contenedor interno de mensajes (NO a la página)
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+
+  // Scroll SOLO dentro del contenedor del chat, sin mover la página principal
+  useEffect(() => {
+    const container = messagesContainerRef.current;
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [history, loading]);
 
   const pollResult = async (jobId: string, isReport: boolean) => {
     try {
@@ -40,7 +48,6 @@ const BuildingIntelligenceAssistant: React.FC = () => {
         }
         setLoading(false);
       } else if (data.state === 'error') {
-        // AQUI ATRAPAMOS EL ERROR REAL QUE VIENE DE TU SERVIDOR LOCAL
         setError(`Error del servidor local: ${data.result?.error || "Desconocido"}`);
         setLoading(false);
       } else {
@@ -99,7 +106,11 @@ const BuildingIntelligenceAssistant: React.FC = () => {
         <p className="text-black/60 text-sm">Discuss your requirements quickly. Generate a formal report at the end.</p>
       </div>
 
-      <div className="flex-1 overflow-y-auto pr-4 space-y-6 custom-scroll mb-4">
+      {/* Contenedor con scroll interno propio */}
+      <div
+        ref={messagesContainerRef}
+        className="flex-1 overflow-y-auto pr-4 space-y-6 custom-scroll mb-4"
+      >
         {history.map((msg, i) => (
           <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             {msg.role === 'user' ? (
@@ -135,7 +146,6 @@ const BuildingIntelligenceAssistant: React.FC = () => {
             </div>
           </div>
         )}
-        <div ref={scrollRef} />
       </div>
 
       {error && <div className="mb-3 p-3 bg-red-500/10 text-red-700 text-xs rounded-lg text-center">{error}</div>}
