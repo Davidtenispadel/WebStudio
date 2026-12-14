@@ -78,7 +78,6 @@ const Header: React.FC<HeaderProps> = ({
     }
   };
 
-  // Va a la portada y cierra el menú (para el título del menú móvil)
   const handleMobileHeaderHome = () => {
     playClickSound();
     onGoHomeClick();
@@ -161,13 +160,12 @@ const Header: React.FC<HeaderProps> = ({
           WebkitOverflowScrolling: 'touch',
         }}
       >
-        {/* Cabecera del menú móvil: DB+ Architecture · Planning · Design → clicable, va a portada */}
         <div className={`flex items-center justify-between gap-2 border-b border-black/5 ${containerPadding}`}>
           <button
             type="button"
             onClick={handleMobileHeaderHome}
             className={`text-left ${
-              isLandscape ? 'text-[11px]' : 'text-xs'
+              isLandscape ? 'text-xs' : 'text-sm'
             } font-light tracking-[0.03em] text-black leading-tight whitespace-normal hover:text-red-600 active:scale-95 transition-all`}
             aria-label="Go to home page"
           >
