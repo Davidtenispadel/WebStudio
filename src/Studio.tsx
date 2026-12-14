@@ -146,12 +146,12 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-neutral-900">
-          {/* HERO TITLE — visible en móvil y desktop */}
-          <div className="flex absolute inset-0 items-start md:items-center justify-center pointer-events-none select-none z-10 px-4 md:px-0 pt-28 md:pt-0">
-            <div className="flex flex-col md:flex-row items-center gap-2 md:gap-10 lg:gap-16 max-w-full">
-              <div className="flex items-center gap-1 md:gap-3 shrink-0">
+          {/* HERO TITLE — una sola línea en móvil también */}
+          <div className="flex absolute inset-0 items-start md:items-center justify-center pointer-events-none select-none z-10 px-3 md:px-0 pt-28 md:pt-0">
+            <div className="flex flex-row items-baseline md:items-center gap-1.5 md:gap-10 lg:gap-16 max-w-full">
+              <div className="flex items-center gap-0.5 md:gap-3 shrink-0">
                 <h2
-                  className={`font-light tracking-tighter text-white transition-all text-[2.5rem] sm:text-[3.5rem] md:text-[6rem] ${
+                  className={`font-light tracking-tighter text-white transition-all text-2xl sm:text-3xl md:text-[6rem] ${
                     heroShowDB
                       ? 'opacity-100 translate-y-0'
                       : 'opacity-0 translate-y-20'
@@ -166,7 +166,7 @@ const Studio: React.FC = () => {
                 </h2>
 
                 <span
-                  className={`text-2xl md:text-7xl lg:text-8xl font-thin text-white transition-all ${
+                  className={`text-base sm:text-xl md:text-7xl lg:text-8xl font-thin text-white transition-all ${
                     heroShowPlus
                       ? 'opacity-100 scale-100 rotate-0'
                       : 'opacity-0 scale-0 rotate-45'
@@ -185,7 +185,7 @@ const Studio: React.FC = () => {
                   opacity: heroShowName ? 1 : 0,
                 }}
               >
-                <span className="block text-center md:text-left text-[11px] sm:text-xs md:text-3xl lg:text-4xl xl:text-5xl tracking-[0.08em] md:tracking-[0.15em] font-light text-white leading-tight md:leading-none whitespace-normal md:whitespace-nowrap">
+                <span className="block text-left text-[13px] sm:text-[15px] md:text-3xl lg:text-4xl xl:text-5xl tracking-[0.04em] md:tracking-[0.15em] font-light text-white leading-none whitespace-nowrap">
                   Architecture <span className="opacity-60">·</span> Planning{' '}
                   <span className="opacity-60">·</span> Design
                 </span>
