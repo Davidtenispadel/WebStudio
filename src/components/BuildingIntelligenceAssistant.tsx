@@ -11,21 +11,64 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   const [loadingStage, setLoadingStage] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  // Referencia al contenedor interno de mensajes (NO a la página)
+  const rootRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
-  // Scroll SOLO dentro del contenedor del chat, sin mover la página principal
-  useEffect(() => {
-    const container = messagesContainerRef.current;
-    if (container) {
-      container.scrollTop = container.scrollHeight;
+  // Bloqueo de scroll del contenedor padre (la "página")
+  const pageScrollLockRef = useRef<{ el: HTMLElement; top: number } | null>(null);
+
+  const findScrollableAncestor = (el: HTMLElement | null): HTMLElement | null => {
+    let node = el?.parentElement ?? null;
+    while (node) {
+      const style = window.getComputedStyle(node);
+      if (/(auto|scroll)/.test(style.overflowY)) return node;
+      node = node.parentElement;
     }
+    return null;
+  };
+
+  const lockPageScroll = () => {
+    const ancestor = findScrollableAncestor(rootRef.current);
+    if (ancestor) {
+      pageScrollLockRef.current = { el: ancestor, top: ancestor.scrollTop };
+    }
+  };
+
+  const releasePageScroll = () => {
+    // Dejamos el bloqueo unos ms para absorber los renders finales
+    setTimeout(() => {
+      pageScrollLockRef.current = null;
+    }, 700);
+  };
+
+  // Efecto: si hay bloqueo, restauramos el scroll del padre; además, scroll interno del chat
+  useEffect(() => {
+    const lock = pageScrollLockRef.current;
+    if (lock) {
+      lock.el.scrollTop = lock.top;
+      const raf = requestAnimationFrame(() => {
+        lock.el.scrollTop = lock.top;
+      });
+      const t = setTimeout(() => {
+        lock.el.scrollTop = lock.top;
+      }, 150);
+      return () => {
+        cancelAnimationFrame(raf);
+        clearTimeout(t);
+      };
+    }
+  }, [history, loading, error]);
+
+  // Scroll interno del chat (solo dentro del contenedor de mensajes)
+  useEffect(() => {
+    const c = messagesContainerRef.current;
+    if (c) c.scrollTop = c.scrollHeight;
   }, [history, loading]);
 
   const pollResult = async (jobId: string, isReport: boolean) => {
     try {
       const res = await fetch(`${API_ENDPOINT}?job_id=${jobId}`, { method: 'GET' });
-      
+
       const rawText = await res.text();
       let data: any = null;
       try { data = rawText ? JSON.parse(rawText) : null; } catch { data = null; }
@@ -33,6 +76,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
       if (!data) {
         setError("Error 502: El túnel de Cloudflare está caído o la URL (PC_URL) es incorrecta.");
         setLoading(false);
+        releasePageScroll();
         return;
       }
 
@@ -47,16 +91,20 @@ const BuildingIntelligenceAssistant: React.FC = () => {
           setHistory(prev => [...prev, { role: "assistant", type: "report", data: result.data }]);
         }
         setLoading(false);
+        releasePageScroll();
       } else if (data.state === 'error') {
         setError(`Error del servidor local: ${data.result?.error || "Desconocido"}`);
         setLoading(false);
+        releasePageScroll();
       } else {
         setError(`Estado inesperado de la IA: ${data.state}`);
         setLoading(false);
+        releasePageScroll();
       }
     } catch (err) {
       setError("Conexión perdida con el servidor local.");
       setLoading(false);
+      releasePageScroll();
     }
   };
 
@@ -64,11 +112,13 @@ const BuildingIntelligenceAssistant: React.FC = () => {
     const trimmed = question.trim();
     if ((!trimmed && !isFinalReport) || loading) return;
 
+    lockPageScroll();
+
     setLoading(true);
     setLoadingStage("Sending to local AI...");
     setError(null);
 
-    const newHistory = isFinalReport 
+    const newHistory = isFinalReport
       ? [...history, { role: "user", text: "Generate Final Report" } as ChatMessage]
       : [...history, { role: "user", text: trimmed } as ChatMessage];
     if (!isFinalReport) { setHistory(newHistory); setQuestion(""); }
@@ -77,7 +127,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
       const response = await fetch(API_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           question: isFinalReport ? "Generate a comprehensive report based on our conversation." : trimmed,
           mode: isFinalReport ? "report" : "chat",
           history: newHistory.map(m => ({ role: m.role, content: m.text || "Report generated." }))
@@ -91,25 +141,31 @@ const BuildingIntelligenceAssistant: React.FC = () => {
       if (!data || !data.success || !data.job_id) {
         throw new Error(data?.error || "Fallo de conexión (502). Revisa tu túnel y PC_URL.");
       }
-      
+
       pollResult(data.job_id, isFinalReport);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error desconocido");
       setLoading(false);
+      releasePageScroll();
     }
   };
 
   return (
-    <div className="bg-white text-black rounded-3xl p-4 md:p-8 shadow-2xl border border-black/10 flex flex-col h-[800px]">
+    <div
+      ref={rootRef}
+      className="bg-white text-black rounded-3xl p-4 md:p-8 shadow-2xl border border-black/10 flex flex-col h-[800px] overflow-hidden"
+      style={{ overflowAnchor: "none" }}
+    >
       <div className="mb-4">
         <h2 className="text-2xl md:text-4xl font-light mb-2">DB+ Analyst Chat</h2>
         <p className="text-black/60 text-sm">Discuss your requirements quickly. Generate a formal report at the end.</p>
       </div>
 
-      {/* Contenedor con scroll interno propio */}
+      {/* Contenedor de mensajes: min-h-0 + overflow para que nunca expanda el chat */}
       <div
         ref={messagesContainerRef}
-        className="flex-1 overflow-y-auto pr-4 space-y-6 custom-scroll mb-4"
+        className="flex-1 min-h-0 overflow-y-auto pr-4 space-y-6 custom-scroll mb-4"
+        style={{ overflowAnchor: "none" }}
       >
         {history.map((msg, i) => (
           <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
