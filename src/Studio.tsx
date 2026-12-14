@@ -146,18 +146,17 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-neutral-900">
-          {/* HERO TITLE — DB reducido a 6rem; el resto a tamaño original */}
-          <div className="hidden md:flex absolute inset-0 items-center justify-center pointer-events-none select-none z-10">
-            <div className="flex items-center gap-10 lg:gap-16">
-              <div className="flex items-center gap-3 shrink-0">
+          {/* HERO TITLE — visible en móvil y desktop */}
+          <div className="flex absolute inset-0 items-start md:items-center justify-center pointer-events-none select-none z-10 px-4 md:px-0 pt-28 md:pt-0">
+            <div className="flex flex-col md:flex-row items-center gap-2 md:gap-10 lg:gap-16 max-w-full">
+              <div className="flex items-center gap-1 md:gap-3 shrink-0">
                 <h2
-                  className={`font-light tracking-tighter text-white transition-all ${
+                  className={`font-light tracking-tighter text-white transition-all text-[2.5rem] sm:text-[3.5rem] md:text-[6rem] ${
                     heroShowDB
                       ? 'opacity-100 translate-y-0'
                       : 'opacity-0 translate-y-20'
                   }`}
                   style={{
-                    fontSize: '6rem',
                     lineHeight: 0.85,
                     transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
                     transitionDuration: '1000ms',
@@ -167,7 +166,7 @@ const Studio: React.FC = () => {
                 </h2>
 
                 <span
-                  className={`text-7xl lg:text-8xl font-thin text-white transition-all ${
+                  className={`text-2xl md:text-7xl lg:text-8xl font-thin text-white transition-all ${
                     heroShowPlus
                       ? 'opacity-100 scale-100 rotate-0'
                       : 'opacity-0 scale-0 rotate-45'
@@ -179,14 +178,14 @@ const Studio: React.FC = () => {
               </div>
 
               <div
-                className="transition-all ease-out overflow-hidden"
+                className="transition-all ease-out overflow-hidden max-w-full"
                 style={{
                   transitionDuration: '700ms',
                   transform: heroShowName ? 'translateX(0)' : 'translateX(-48px)',
                   opacity: heroShowName ? 1 : 0,
                 }}
               >
-                <span className="text-3xl lg:text-4xl xl:text-5xl tracking-[0.15em] font-light text-white block leading-none whitespace-nowrap">
+                <span className="block text-center md:text-left text-[11px] sm:text-xs md:text-3xl lg:text-4xl xl:text-5xl tracking-[0.08em] md:tracking-[0.15em] font-light text-white leading-tight md:leading-none whitespace-normal md:whitespace-nowrap">
                   Architecture <span className="opacity-60">·</span> Planning{' '}
                   <span className="opacity-60">·</span> Design
                 </span>
