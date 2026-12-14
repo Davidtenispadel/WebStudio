@@ -651,8 +651,8 @@ const SectionView: React.FC<SectionViewProps> = ({
                 fontSize:
                   typeof window !== "undefined" &&
                   window.innerWidth >= 768
-                    ? "12rem"
-                    : "9rem",
+                    ? "10rem"
+                    : "8rem",
                 transitionTimingFunction:
                   "cubic-bezier(0.23, 1, 0.32, 1)",
                 transitionDuration: "1000ms",
