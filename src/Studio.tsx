@@ -146,10 +146,10 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-neutral-900">
-          {/* HERO TITLE — DB+ mucho más pequeño */}
+          {/* HERO TITLE — solo DB reducido; el resto a tamaño original */}
           <div className="hidden md:flex absolute inset-0 items-center justify-center pointer-events-none select-none z-10">
-            <div className="flex items-center gap-4 lg:gap-6">
-              <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-10 lg:gap-16">
+              <div className="flex items-center gap-3 shrink-0">
                 <h2
                   className={`font-light tracking-tighter text-white transition-all ${
                     heroShowDB
@@ -157,7 +157,7 @@ const Studio: React.FC = () => {
                       : 'opacity-0 translate-y-20'
                   }`}
                   style={{
-                    fontSize: '4rem',
+                    fontSize: '7rem',
                     lineHeight: 0.85,
                     transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
                     transitionDuration: '1000ms',
@@ -167,7 +167,7 @@ const Studio: React.FC = () => {
                 </h2>
 
                 <span
-                  className={`text-2xl lg:text-3xl font-thin text-white transition-all ${
+                  className={`text-7xl lg:text-8xl font-thin text-white transition-all ${
                     heroShowPlus
                       ? 'opacity-100 scale-100 rotate-0'
                       : 'opacity-0 scale-0 rotate-45'
@@ -186,7 +186,7 @@ const Studio: React.FC = () => {
                   opacity: heroShowName ? 1 : 0,
                 }}
               >
-                <span className="text-lg lg:text-xl xl:text-2xl tracking-[0.15em] font-light text-white block leading-none whitespace-nowrap">
+                <span className="text-3xl lg:text-4xl xl:text-5xl tracking-[0.15em] font-light text-white block leading-none whitespace-nowrap">
                   Architecture <span className="opacity-60">·</span> Planning{' '}
                   <span className="opacity-60">·</span> Design
                 </span>
