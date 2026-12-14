@@ -146,7 +146,7 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-neutral-900">
-          {/* HERO TITLE — solo DB reducido; el resto a tamaño original */}
+          {/* HERO TITLE — DB reducido a 6rem; el resto a tamaño original */}
           <div className="hidden md:flex absolute inset-0 items-center justify-center pointer-events-none select-none z-10">
             <div className="flex items-center gap-10 lg:gap-16">
               <div className="flex items-center gap-3 shrink-0">
@@ -157,7 +157,7 @@ const Studio: React.FC = () => {
                       : 'opacity-0 translate-y-20'
                   }`}
                   style={{
-                    fontSize: '7rem',
+                    fontSize: '6rem',
                     lineHeight: 0.85,
                     transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
                     transitionDuration: '1000ms',
