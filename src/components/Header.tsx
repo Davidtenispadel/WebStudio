@@ -88,12 +88,13 @@ const Header: React.FC<HeaderProps> = ({
     ? 'text-white/70 hover:text-white'
     : 'text-gray-500 hover:text-red-600';
 
-  const menuWidth = isLandscape ? '55%' : '75%';
-  const menuMaxWidth = isLandscape ? '240px' : '280px';
+  // Menú móvil más ancho para que el título quepa en una línea
+  const menuWidth = isLandscape ? '60%' : '85%';
+  const menuMaxWidth = isLandscape ? '260px' : '320px';
   const buttonPadding = isLandscape ? 'py-1' : 'py-2';
   const buttonTextSize = isLandscape ? 'text-xs' : 'text-base';
   const buttonGap = isLandscape ? 'gap-0' : 'gap-1';
-  const containerPadding = isLandscape ? 'p-2' : 'p-4';
+  const containerPadding = isLandscape ? 'p-2' : 'p-3';
   const navPadding = isLandscape ? 'p-2 pt-1' : 'p-4 pt-3';
 
   return (
@@ -153,7 +154,7 @@ const Header: React.FC<HeaderProps> = ({
           bottom: 0,
           width: menuWidth,
           maxWidth: menuMaxWidth,
-          minWidth: '200px',
+          minWidth: '220px',
           backgroundColor: 'white',
           overflowY: 'auto',
           overflowX: 'hidden',
@@ -165,15 +166,15 @@ const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={handleMobileHeaderHome}
             className={`text-left ${
-              isLandscape ? 'text-[13px]' : 'text-[15px]'
-            } font-light tracking-[0.03em] text-black leading-tight whitespace-normal hover:text-red-600 active:scale-95 transition-all`}
+              isLandscape ? 'text-xs' : 'text-[13px]'
+            } font-light tracking-[0.01em] text-black leading-tight whitespace-normal hover:text-red-600 active:scale-95 transition-all`}
             aria-label="Go to home page"
           >
             DB<span className="text-black font-normal">+</span> Architecture · Planning · Design
           </button>
           <button
             onClick={handleCloseMenuClick}
-            className="p-1.5 rounded-full hover:bg-gray-100 active:scale-90 transition-all duration-75 shrink-0"
+            className="p-1 rounded-full hover:bg-gray-100 active:scale-90 transition-all duration-75 shrink-0"
             aria-label="Close menu"
           >
             <X className="w-4 h-4" />
