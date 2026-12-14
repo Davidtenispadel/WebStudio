@@ -185,7 +185,7 @@ const Studio: React.FC = () => {
                   opacity: heroShowName ? 1 : 0,
                 }}
               >
-                <span className="block text-left text-[13px] sm:text-[15px] md:text-3xl lg:text-4xl xl:text-5xl tracking-[0.04em] md:tracking-[0.15em] font-light text-white leading-none whitespace-nowrap">
+                <span className="block text-left text-[15px] sm:text-base md:text-3xl lg:text-4xl xl:text-5xl tracking-[0.04em] md:tracking-[0.15em] font-light text-white leading-none whitespace-nowrap">
                   Architecture <span className="opacity-60">·</span> Planning{' '}
                   <span className="opacity-60">·</span> Design
                 </span>
