@@ -26,7 +26,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
-    console.log("%c[BI Chat] v6 cargado — jurisdiction selector activo", "color:#e11d48;font-weight:bold;font-size:12px");
+    console.log("%c[BI Chat] v7 cargado — Spain label + language rule", "color:#e11d48;font-weight:bold;font-size:12px");
   }, []);
 
   const findScrollableAncestor = (el: HTMLElement | null): HTMLElement | null => {
@@ -191,7 +191,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   const jurisdictionLabel: Record<Jurisdiction, string> = {
     auto: "Auto",
     uk: "UK",
-    es: "ES",
+    es: "Spain",
     sco: "Scotland",
     wal: "Wales",
     nir: "NI",
@@ -237,11 +237,11 @@ const BuildingIntelligenceAssistant: React.FC = () => {
         </div>
         <span className="text-[10px] text-black/40 ml-1">
           {jurisdiction === "auto"
-            ? "detecta por la pregunta · UK por defecto"
+            ? "detects from the question · UK default"
             : jurisdiction === "uk"
               ? "EU + UK (England)"
               : jurisdiction === "es"
-                ? "EU + España"
+                ? "EU + Spain"
                 : `EU + ${jurisdictionLabel[jurisdiction]}`}
         </span>
       </div>
