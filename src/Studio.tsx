@@ -24,19 +24,6 @@ const Studio: React.FC = () => {
   const [chatHistory, setChatHistory] = useState<{ role: 'user' | 'assistant'; text: string }[]>([]);
   const [isTyping, setIsTyping] = useState(false);
 
-  // ==== INTRO HERO ====
-  const [heroVisible, setHeroVisible] = useState(false);
-
-  useEffect(() => {
-    if (!isHome) {
-      setHeroVisible(false);
-      return;
-    }
-    setHeroVisible(false);
-    const t = setTimeout(() => setHeroVisible(true), 100);
-    return () => clearTimeout(t);
-  }, [isHome]);
-
   const activeCategory: CategoryGroup | null = React.useMemo(() => {
     if (isHome) return null;
 
@@ -127,13 +114,17 @@ const Studio: React.FC = () => {
         }
         text-black relative z-0`}
     >
-      {/* Animación: fade muy tenue, sin movimiento */}
+      {/* Animación: latido lento — aparece, desaparece, negro total, repite */}
       <style>{`
         @keyframes heroBreath {
-          0%, 100% { opacity: 0.55; }
-          50%      { opacity: 1; }
+          0%    { opacity: 0; }
+          28.6% { opacity: 1; }
+          42.9% { opacity: 1; }
+          71.4% { opacity: 0; }
+          100%  { opacity: 0; }
         }
         .hero-breath {
+          opacity: 0;
           animation: heroBreath 7s ease-in-out infinite;
           will-change: opacity;
         }
@@ -145,15 +136,11 @@ const Studio: React.FC = () => {
       <h1 className="sr-only">DB+ Architecture | Expert Design, BIM & Planning Services</h1>
 
       {isHome && (
-        <div className="relative h-screen overflow-hidden bg-neutral-900">
-          {/* HERO TITLE — centrado y quieto, con respiración tenue */}
+        <div className="relative h-screen overflow-hidden bg-black">
+          {/* HERO TITLE — centrado y quieto, latido lento */}
           <div className="flex absolute inset-0 items-start md:items-center justify-center pointer-events-none select-none z-10 px-3 md:px-0 pt-40 md:pt-0 overflow-hidden">
-            <div
-              className={`transition-opacity duration-1000 ${
-                heroVisible ? 'opacity-100' : 'opacity-0'
-              }`}
-            >
-              <span className="hero-breath block whitespace-nowrap text-3xl sm:text-4xl md:text-6xl lg:text-7xl xl:text-8xl tracking-[0.02em] md:tracking-[0.05em] font-light text-white leading-none">
+            <div className="hero-breath">
+              <span className="block whitespace-nowrap text-3xl sm:text-4xl md:text-6xl lg:text-7xl xl:text-8xl tracking-[0.02em] md:tracking-[0.05em] font-light text-white leading-none">
                 DB
                 <span
                   className="font-thin"
