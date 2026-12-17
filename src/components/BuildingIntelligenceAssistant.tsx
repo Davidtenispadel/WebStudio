@@ -1,504 +1,1318 @@
-import React, { useRef, useState, useEffect, useCallback } from "react";
+import BuildingIntelligenceAssistant from "./BuildingIntelligenceAssistant";
+import React, { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { CategoryGroup, Project, StudioSection } from "../types";
+import ProjectCard from "./ProjectCard";
+import Footer from "./Footer";
+import {
+  ChevronRight,
+  CheckCircle,
+  Upload,
+  X as CloseIcon,
+  Loader2,
+  Link2,
+  File as FileIcon,
+  AlertCircle,
+  ArrowLeft,
+  Home,
+} from "lucide-react";
+import {
+  urbanMasterplanningHeaderDescription,
+  isoContent,
+} from "../constants";
+import { sendProjectEnquiry } from "../services/emailService";
+import ProjectJourney from "./ProjectJourney";
+import SolarPanelsPage from "./SolarPanelsPage";
+import BatteriesPage from "./BatteriesPage";
+import WindTurbinesPage from "./WindTurbinesPage";
 
-const API_ENDPOINT = "/api/building-intelligence";
+// CORRECTED: exact match with Homenergymanagement.tsx
+import Homeenergymanagement from "./Homenergymanagement";
 
-type ChatMessage = { role: "user" | "assistant"; text?: string; data?: any; type?: "chat" | "report"; };
-type Jurisdiction = "auto" | "uk" | "es" | "sco" | "wal" | "nir";
+// ============================
+// TIPO PARA NODOS DE TECNOLOGÍA
+// ============================
+type TechNode = {
+  id: string;
+  title: string;
+  imageUrl: string;
+  description?: string;
+  children?: TechNode[];
+  articleComponent?: React.ReactNode;
+  externalLink?: string;
+  icon?: React.ReactNode;
+};
 
-const MAX_VISIBLE_MESSAGES = 4;
+// ============================
+// CONFIGURACIÓN DE LOS NODOS DE BUILDING INTELLIGENCE
+// ============================
+const homeInsightRootNodes: TechNode[] = [
+  {
+    id: "green-energy",
+    title: "Green Energy",
+    imageUrl:
+      "https://res.cloudinary.com/dwealmbfi/image/upload/v1780075454/Greenenergy_lxlahz.png",
+    description: "Renewable energy systems for homes",
+    children: [
+      {
+        id: "solar-panels",
+        title: "Solar Panels",
+        imageUrl:
+          "https://res.cloudinary.com/dwealmbfi/image/upload/v1780076711/66681c59-9afc-41e2-be6f-ef0f5d5af64d.png",
+        description: "Photovoltaic technology",
+        articleComponent: <SolarPanelsPage />,
+      },
+      {
+        id: "batteries",
+        title: "Batteries",
+        imageUrl:
+          "https://res.cloudinary.com/dwealmbfi/image/upload/v1780078524/bater%C3%ADa_verde_con_ed_a8rxo8.png",
+        description: "Energy storage systems",
+        articleComponent: <BatteriesPage />,
+      },
+      {
+        id: "home-energy-management",
+        title: "Home Energy Management",
+        imageUrl: "",
+        description:
+          "Digital Twin, monitoring and intelligent control of home energy",
+        icon: (
+          <Home
+            size={112}
+            strokeWidth={1.1}
+            className="text-emerald-700"
+          />
+        ),
+        articleComponent: <Homeenergymanagement />,
+      },
+      {
+        id: "wind-turbines",
+        title: "Wind Turbines",
+        imageUrl:
+          "https://res.cloudinary.com/dwealmbfi/image/upload/v1780079324/wind_Turbines_oft0q6.png",
+        description: "Wind energy generation",
+        articleComponent: <WindTurbinesPage />,
+      },
+    ],
+  },
+  {
+    id: "tools",
+    title: "Tools",
+    imageUrl:
+      "https://res.cloudinary.com/dwealmbfi/image/upload/v1780249527/Hero_horizontal_2560_d7r0ik.png",
+    description: "Utilities and calculators",
+    children: [
+      {
+        id: "solar-panel-layout",
+        title: "Solar Panel Layout",
+        imageUrl:
+          "https://res.cloudinary.com/dwealmbfi/image/upload/v1780249738/Icono_minimalista_pa_dufmt7.png",
+        description: "Calculate ROI and design your solar array",
+        externalLink: "/solar-calculator",
+      },
+    ],
+  },
+];
 
-const clampStyle = (lines: number): React.CSSProperties => ({
-  display: "-webkit-box",
-  WebkitLineClamp: lines,
-  WebkitBoxOrient: "vertical",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-});
+// ============================
+// TIPOS Y CONSTANTES PARA EL RESTO DE LA APP
+// ============================
+type UploadStatus = "uploading" | "uploaded" | "error";
 
-const BuildingIntelligenceAssistant: React.FC = () => {
-  const [question, setQuestion] = useState("");
-  const [history, setHistory] = useState<ChatMessage[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadingStage, setLoadingStage] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [jurisdiction, setJurisdiction] = useState<Jurisdiction>("auto");
-  const [expandedReports, setExpandedReports] = useState<Set<number>>(new Set());
+interface UploadedItem {
+  id: string;
+  name: string;
+  size: number;
+  type?: string;
+  progress: number;
+  status: UploadStatus;
+  url?: string;
+  error?: string;
+}
 
-  const rootRef = useRef<HTMLDivElement>(null);
-  const messagesContainerRef = useRef<HTMLDivElement>(null);
+interface SectionViewProps {
+  category: CategoryGroup;
+  onProjectClick: (project: Project) => void;
+  isActive: boolean;
+  currentSectionName: string;
+  onNavigateToEnquiry?: () => void;
+}
 
-  const guardRef = useRef<{
-    el: HTMLElement;
-    top: number;
-    winY: number;
-    handler: () => void;
-    prevBehavior: string;
-    intervalId: number | null;
-  } | null>(null);
+const UPLOAD_ENDPOINT = "https://dbsdesigner.com/api/upload.php";
 
-  useEffect(() => {
-    console.log("%c[BI Chat] v14 — sin duplicados + tipografía unificada", "color:#e11d48;font-weight:bold;font-size:12px");
-  }, []);
+const formatBytes = (bytes: number) => {
+  if (!bytes && bytes !== 0) return "";
 
-  const findScrollableAncestor = (el: HTMLElement | null): HTMLElement | null => {
-    let node = el?.parentElement ?? null;
-    while (node) {
-      const style = window.getComputedStyle(node);
-      if (/(auto|scroll)/.test(style.overflowY)) return node;
-      node = node.parentElement;
-    }
-    return null;
+  const sizes = ["B", "KB", "MB", "GB", "TB"];
+
+  if (bytes === 0) return "0 B";
+
+  const i = Math.floor(Math.log(bytes) / Math.log(1024));
+  const val = bytes / Math.pow(1024, i);
+
+  return `${val.toFixed(val >= 100 || i === 0 ? 0 : 1)} ${sizes[i]}`;
+};
+
+const fileId = (f: File) =>
+  `${f.name}-${f.size}-${f.lastModified}-${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
+
+const SectionView: React.FC<SectionViewProps> = ({
+  category,
+  onProjectClick,
+  isActive,
+  currentSectionName,
+  onNavigateToEnquiry,
+}) => {
+  const navigate = useNavigate();
+
+  // Estados de animación y UI
+  const [displayedCategory, setDisplayedCategory] =
+    useState<CategoryGroup>(
+      category || {
+        id: "Building Intelligence",
+        name: "Building Intelligence",
+        description: "",
+        imageUrl: "",
+        projects: [],
+      }
+    );
+
+  const [showDB, setShowDB] = useState(false);
+  const [showPlus, setShowPlus] = useState(false);
+  const [showName, setShowName] = useState(false);
+  const [showDesc, setShowDesc] = useState(false);
+  const [showGalleryItems, setShowGalleryItems] = useState(false);
+
+  const [stage, setStage] = useState<"intro" | "gallery">("intro");
+  const [isTransitioning, setIsTransitioning] = useState(false);
+
+  const isFirstRender = useRef(true);
+
+  // Estado para el formulario de Enquiry
+  const [enquiryStep, setEnquiryStep] = useState(1);
+  const [isSending, setIsSending] = useState(false);
+
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    message: "",
+  });
+
+  const [items, setItems] = useState<UploadedItem[]>([]);
+  const [dragActive, setDragActive] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  // Estados para navegación en Building Intelligence
+  const [currentTechNodes, setCurrentTechNodes] =
+    useState<TechNode[]>(homeInsightRootNodes);
+
+  const [techHistory, setTechHistory] = useState<TechNode[][]>([]);
+  const [activeArticle, setActiveArticle] =
+    useState<React.ReactNode | null>(null);
+
+  // ========== ANIMACIONES ==========
+  const resetSequence = () => {
+    setShowDB(false);
+    setShowPlus(false);
+    setShowName(false);
+    setShowDesc(false);
+    setShowGalleryItems(false);
+    setStage("intro");
+    setEnquiryStep(1);
+  };
+
+  const startSequence = () => {
+    setShowDB(true);
+
+    const t1 = setTimeout(() => setShowPlus(true), 250);
+    const t2 = setTimeout(() => setShowName(true), 450);
+    const t3 = setTimeout(() => setStage("gallery"), 1700);
+    const t4 = setTimeout(() => setShowDesc(true), 1300);
+    const t5 = setTimeout(() => setShowGalleryItems(true), 1500);
+
+    return [t1, t2, t3, t4, t5];
   };
 
   useEffect(() => {
-    const ancestor = findScrollableAncestor(rootRef.current);
-    if (!ancestor) return;
-    const prev = ancestor.style.overflowAnchor;
-    ancestor.style.overflowAnchor = "none";
-    return () => {
-      ancestor.style.overflowAnchor = prev;
-    };
-  }, []);
+    if (!isActive || isTransitioning) return;
 
-  const startScrollGuard = useCallback(() => {
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
+    const timer = setTimeout(() => {
+      if (!showName) setShowName(true);
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [isActive, isTransitioning, showName]);
+
+  useEffect(() => {
+    if (isActive && isFirstRender.current) {
+      isFirstRender.current = false;
+
+      const timers = startSequence();
+
+      return () => timers.forEach(clearTimeout);
     }
-    const ancestor = findScrollableAncestor(rootRef.current);
-    if (!ancestor) return;
-
-    const top = ancestor.scrollTop;
-    const winY = window.scrollY;
-    const prevBehavior = ancestor.style.scrollBehavior;
-
-    ancestor.style.scrollBehavior = "auto";
-    ancestor.style.overflowAnchor = "none";
-
-    const handler = () => {
-      if (ancestor.scrollTop !== top) ancestor.scrollTop = top;
-      if (window.scrollY !== winY) window.scrollTo(0, winY);
-    };
-    ancestor.addEventListener("scroll", handler, { passive: true });
-    window.addEventListener("scroll", handler, { passive: true });
-
-    const intervalId = window.setInterval(() => {
-      if (ancestor.scrollTop !== top) ancestor.scrollTop = top;
-      if (window.scrollY !== winY) window.scrollTo(0, winY);
-    }, 80);
-
-    guardRef.current = { el: ancestor, top, winY, handler, prevBehavior, intervalId };
-  }, []);
-
-  const stopScrollGuard = useCallback(() => {
-    const g = guardRef.current;
-    if (!g) return;
-    g.el.removeEventListener("scroll", g.handler);
-    window.removeEventListener("scroll", g.handler);
-    if (g.intervalId !== null) clearInterval(g.intervalId);
-    g.el.style.scrollBehavior = g.prevBehavior;
-    g.el.scrollTop = g.top;
-    window.scrollTo(0, g.winY);
-    guardRef.current = null;
-  }, []);
+  }, [isActive]);
 
   useEffect(() => {
-    return () => {
-      stopScrollGuard();
-    };
-  }, [stopScrollGuard]);
+    if (isFirstRender.current) return;
+
+    if (category.id !== displayedCategory.id) {
+      setIsTransitioning(true);
+
+      const tOut = setTimeout(() => {
+        resetSequence();
+        setDisplayedCategory(category);
+        setIsTransitioning(false);
+
+        setTimeout(() => startSequence(), 100);
+      }, 500);
+
+      return () => clearTimeout(tOut);
+    }
+  }, [category, displayedCategory.id]);
+
+  // Siempre que cambia la sección, hacer scroll al principio
+  useEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [displayedCategory.id]);
 
   useEffect(() => {
-    const c = messagesContainerRef.current;
-    if (c) c.scrollTop = c.scrollHeight;
-  }, [history, loading]);
+    if (displayedCategory.name === StudioSection.ENQUIRY) {
+      setStage("gallery");
+    }
+  }, [displayedCategory.name]);
 
-  const toggleReport = (idx: number) => {
-    setExpandedReports((prev) => {
-      const next = new Set(prev);
-      if (next.has(idx)) next.delete(idx);
-      else next.add(idx);
-      return next;
-    });
-  };
+  useEffect(() => {
+    if (displayedCategory.name === StudioSection.PROJECT_JOURNEY) {
+      setShowGalleryItems(true);
+      setStage("gallery");
+    }
+  }, [displayedCategory.name]);
 
-  const pollResult = async (jobId: string, isReport: boolean) => {
-    try {
-      const res = await fetch(`${API_ENDPOINT}?job_id=${jobId}`, { method: "GET" });
+  // Building Intelligence: al entrar, reseteamos la navegación.
+  useEffect(() => {
+    if (displayedCategory.name === "Building Intelligence") {
+      setShowGalleryItems(true);
+      setCurrentTechNodes(homeInsightRootNodes);
+      setTechHistory([]);
+      setActiveArticle(null);
 
-      const rawText = await res.text();
-      let data: any = null;
-      try { data = rawText ? JSON.parse(rawText) : null; } catch { data = null; }
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = 0;
+      }
+    }
+  }, [displayedCategory.name]);
 
-      if (!data) {
-        setError("Error 502: El túnel de Cloudflare está caído o la URL (PC_URL) es incorrecta.");
-        setLoading(false);
-        stopScrollGuard();
+  useEffect(() => {
+    if (displayedCategory.name !== "Building Intelligence") {
+      setActiveArticle(null);
+    }
+  }, [displayedCategory.name]);
+
+  if (!isActive) return null;
+
+  const isEnquiry = displayedCategory.name === StudioSection.ENQUIRY;
+  const isHomeSection = displayedCategory.name === StudioSection.HOME;
+  const isUrbanSection = displayedCategory.name === StudioSection.URBANISM;
+  const isDesignSection = displayedCategory.name === StudioSection.DESIGN;
+  const isArchitectureSection =
+    displayedCategory.name === StudioSection.ARCHITECTURE;
+  const isProjectSupportSection =
+    displayedCategory.name === StudioSection.PROJECT_SUPPORT;
+  const isStructureSection =
+    displayedCategory.name === StudioSection.STRUCTURE;
+  const isBehindDBSection =
+    displayedCategory.name === StudioSection.BEHIND_DB;
+  const isProjectJourney =
+    displayedCategory.name === StudioSection.PROJECT_JOURNEY;
+  const isBuildingIntelligence =
+    displayedCategory?.id === "Building Intelligence" ||
+    displayedCategory?.name === "Building Intelligence";
+
+  const scaleTarget =
+    typeof window !== "undefined" && window.innerWidth >= 768 ? 0.5 : 0.4;
+
+  // ========== SUBIDA DE ARCHIVOS ==========
+  const uploadFiles = (files: File[]) => {
+    if (!files?.length) return;
+
+    setIsUploading(true);
+
+    const initial: UploadedItem[] = files.map((f) => ({
+      id: fileId(f),
+      name: f.name,
+      size: f.size,
+      type: f.type,
+      progress: 0,
+      status: "uploading",
+    }));
+
+    setItems((prev) => [...prev, ...initial]);
+
+    const xhr = new XMLHttpRequest();
+    const fd = new FormData();
+
+    files.forEach((f) => fd.append("files[]", f));
+
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+
+      const pct = Math.round((e.loaded / e.total) * 100);
+
+      setItems((prev) =>
+        prev.map((it) =>
+          initial.some((i) => i.id === it.id)
+            ? { ...it, progress: pct }
+            : it
+        )
+      );
+    };
+
+    xhr.onload = () => {
+      const ok = xhr.status >= 200 && xhr.status < 300;
+      const raw = xhr.responseText || "";
+
+      let json: any = null;
+
+      try {
+        json = JSON.parse(raw);
+      } catch {
+        json = null;
+      }
+
+      if (!ok || !Array.isArray(json)) {
+        setItems((prev) =>
+          prev.map((it) =>
+            initial.some((i) => i.id === it.id)
+              ? {
+                  ...it,
+                  status: "error",
+                  error: "Invalid server response",
+                }
+              : it
+          )
+        );
+
+        setIsUploading(false);
         return;
       }
 
-      if (data.state === "pending") {
-        setLoadingStage(data.stage === "searching" ? "Searching PDFs..." : "Writing response...");
-        setTimeout(() => pollResult(jobId, isReport), 2000);
-      } else if (data.state === "done") {
-        const result = data.result;
-        if (result.type === "chat") {
-          setHistory((prev) => [...prev, { role: "assistant", type: "chat", text: result.text }]);
-        } else {
-          setHistory((prev) => [...prev, { role: "assistant", type: "report", data: result.data }]);
+      const byName = new Map<string, { url?: string; error?: boolean }>();
+
+      json.forEach((r: any) => {
+        if (r && typeof r === "object" && typeof r.name === "string") {
+          byName.set(r.name, {
+            url: r.url,
+            error: !!r.error,
+          });
         }
-        setLoading(false);
-        setTimeout(() => stopScrollGuard(), 900);
-      } else if (data.state === "error") {
-        setError(`Error del servidor local: ${data.result?.error || "Desconocido"}`);
-        setLoading(false);
-        setTimeout(() => stopScrollGuard(), 300);
-      } else {
-        setError(`Estado inesperado de la IA: ${data.state}`);
-        setLoading(false);
-        setTimeout(() => stopScrollGuard(), 300);
-      }
-    } catch (err) {
-      setError("Conexión perdida con el servidor local.");
-      setLoading(false);
-      stopScrollGuard();
-    }
-  };
-
-  const ask = async (isFinalReport = false) => {
-    const trimmed = question.trim();
-    if ((!trimmed && !isFinalReport) || loading) return;
-
-    startScrollGuard();
-
-    setLoading(true);
-    setLoadingStage("Sending to local AI...");
-    setError(null);
-
-    const newHistory = isFinalReport
-      ? [...history, { role: "user", text: "Generate Final Report" } as ChatMessage]
-      : [...history, { role: "user", text: trimmed } as ChatMessage];
-    if (!isFinalReport) { setHistory(newHistory); setQuestion(""); }
-
-    try {
-      const response = await fetch(API_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question: isFinalReport ? "Generate a comprehensive report based on our conversation." : trimmed,
-          mode: isFinalReport ? "report" : "chat",
-          jurisdiction,
-          history: newHistory.map((m) => ({ role: m.role, content: m.text || "Report generated." })),
-        }),
       });
 
-      const rawText = await response.text();
-      let data: any = null;
-      try { data = rawText ? JSON.parse(rawText) : null; } catch { data = null; }
+      setItems((prev) =>
+        prev.map((it) => {
+          if (!initial.some((i) => i.id === it.id)) return it;
 
-      if (!data || !data.success || !data.job_id) {
-        throw new Error(data?.error || "Fallo de conexión (502). Revisa tu túnel y PC_URL.");
+          const safe = it.name.replace(/[^A-Za-z0-9._-]/g, "_");
+          const r = byName.get(safe);
+
+          if (!r) {
+            return {
+              ...it,
+              status: "error",
+              error: "File missing",
+            };
+          }
+
+          if (r.error) {
+            return {
+              ...it,
+              status: "error",
+              error: "Upload failed",
+            };
+          }
+
+          return {
+            ...it,
+            status: "uploaded",
+            progress: 100,
+            url: r.url,
+          };
+        })
+      );
+
+      setIsUploading(false);
+    };
+
+    xhr.onerror = () => {
+      setItems((prev) =>
+        prev.map((it) =>
+          initial.some((i) => i.id === it.id)
+            ? {
+                ...it,
+                status: "error",
+                error: "Network error",
+              }
+            : it
+        )
+      );
+
+      setIsUploading(false);
+    };
+
+    xhr.open("POST", UPLOAD_ENDPOINT, true);
+    xhr.withCredentials = false;
+    xhr.send(fd);
+  };
+
+  const onDropFiles = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    setDragActive(false);
+
+    const files = e.dataTransfer?.files
+      ? Array.from(e.dataTransfer.files)
+      : [];
+
+    if (files.length) uploadFiles(files);
+  };
+
+  const onSelectFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target?.files ? Array.from(e.target.files) : [];
+
+    if (files.length) uploadFiles(files);
+
+    if (e.currentTarget) e.currentTarget.value = "";
+  };
+
+  const removeItem = (id: string) =>
+    setItems((prev) => prev.filter((it) => it.id !== id));
+
+  const clearErrored = () =>
+    setItems((prev) => prev.filter((it) => it.status !== "error"));
+
+  const fileUrls = items
+    .filter((it) => it.status === "uploaded" && it.url)
+    .map((it) => it.url!);
+
+  const handleEnquirySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (isUploading) return;
+
+    setIsSending(true);
+
+    const success = await sendProjectEnquiry({
+      name: formData.name,
+      email: formData.email,
+      message: formData.message,
+      fileUrls,
+    });
+
+    if (success) {
+      setEnquiryStep(4);
+
+      setTimeout(
+        () => setFormData({ name: "", email: "", message: "" }),
+        2000
+      );
+    }
+
+    setIsSending(false);
+  };
+
+  const navigateToEnquiry = () => {
+    if (onNavigateToEnquiry) {
+      onNavigateToEnquiry();
+    } else {
+      const enquirySection = document.getElementById("enquiry");
+
+      if (enquirySection) {
+        enquirySection.scrollIntoView({ behavior: "smooth" });
+      } else {
+        const enquiryNav = Array.from(
+          document.querySelectorAll("nav button, a")
+        ).find((el) => el.textContent?.trim() === "Enquiry") as HTMLElement;
+
+        if (enquiryNav) enquiryNav.click();
+        else console.warn("No se pudo navegar a Enquiry");
       }
-
-      pollResult(data.job_id, isFinalReport);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Error desconocido");
-      setLoading(false);
-      stopScrollGuard();
     }
   };
 
-  const jurisdictionLabel: Record<Jurisdiction, string> = {
-    auto: "Auto",
-    uk: "UK",
-    es: "Spain",
-    sco: "Scotland",
-    wal: "Wales",
-    nir: "NI",
+  // ========== NAVEGACIÓN EN Building Intelligence ==========
+  const handleTechNodeClick = (node: TechNode) => {
+    if (node.externalLink) {
+      navigate(node.externalLink);
+      return;
+    }
+
+    if (node.articleComponent) {
+      setActiveArticle(node.articleComponent);
+      setTechHistory([...techHistory, currentTechNodes]);
+      setCurrentTechNodes([]);
+    } else if (node.children && node.children.length > 0) {
+      setTechHistory([...techHistory, currentTechNodes]);
+      setCurrentTechNodes(node.children);
+      setActiveArticle(null);
+    }
   };
 
-  const jurisdictions: Jurisdiction[] = ["auto", "uk", "es"];
+  const handleTechGoBack = () => {
+    if (activeArticle) {
+      const previousNodes = techHistory[techHistory.length - 1];
 
-  const visibleHistory = history.slice(-MAX_VISIBLE_MESSAGES);
-  const firstVisibleIndex = Math.max(0, history.length - visibleHistory.length);
+      if (previousNodes) {
+        setCurrentTechNodes(previousNodes);
+        setTechHistory(techHistory.slice(0, -1));
+        setActiveArticle(null);
+      } else {
+        setCurrentTechNodes(homeInsightRootNodes);
+        setActiveArticle(null);
+      }
+    } else if (techHistory.length > 0) {
+      const previousNodes = techHistory[techHistory.length - 1];
 
+      setCurrentTechNodes(previousNodes);
+      setTechHistory(techHistory.slice(0, -1));
+    }
+  };
+
+  // ============================
+  // RENDER PRINCIPAL
+  // ============================
   return (
-    <div className="w-full">
-      {/* ============ BLOQUE INTRO ============ */}
-      <div className="max-w-4xl mb-12">
-        <p className="text-[10px] uppercase tracking-[0.3em] text-black/50 mb-3">
-          Building Intelligence
-        </p>
-        <h2 className="text-2xl md:text-3xl font-light leading-tight mb-5">
-          An AI-powered assistant for homeowners, developers, architects and construction professionals
-        </h2>
-        <p className="text-base md:text-lg text-black/70 leading-relaxed">
-          Ask questions about house extensions, loft conversions, new-build homes, planning
-          permission, permitted development rights, fire safety, drainage, ventilation, structural
-          design, energy systems, materials, sustainability and construction technology.
-        </p>
-      </div>
-
-      {/* ============ SECCIÓN NORMATIVA ============ */}
-      <div className="max-w-4xl mb-12 pt-8 border-t border-black/10">
-        <h3 className="text-xl md:text-2xl font-light leading-tight mb-4">
-          An AI assistant that answers from the actual building regulations
-        </h3>
-        <p className="text-sm md:text-base text-black/70 leading-relaxed">
-          Ask a question about building regulations and get the correct answer — with the exact
-          document, page and quote. Designed for homeowners, architects, building technicians and
-          developers, it covers extensions, new builds, accessibility, fire safety, energy
-          efficiency and more, straight from the official codes.
-        </p>
-      </div>
-
-      {/* ============ DOS COLUMNAS: FIABILIDAD / ACTUALIZACIÓN ============ */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 max-w-4xl mb-12">
-        <div className="border-l-2 border-red-600 pl-4">
-          <p className="text-black font-medium mb-2 text-sm">Why it is reliable</p>
-          <p className="text-sm text-black/70 leading-relaxed">
-            The knowledge base is classified by <strong className="text-black">jurisdiction</strong>{" "}
-            (UK, EU, Spain, …). The assistant searches only within the regulations of the selected
-            country, so codes from different countries are never mixed. Every answer quotes the
-            exact article and verifies the quote against the loaded PDFs — if the code does not
-            cover the question, the assistant says so instead of inventing an answer.
-          </p>
+    <div
+      className={`fixed inset-0 w-full transition-opacity duration-500 ${
+        isTransitioning ? "opacity-0" : "opacity-100"
+      } bg-transparent`}
+    >
+      {isEnquiry && (
+        <div className="absolute inset-0 z-20 overflow-hidden">
+          <img
+            src="https://res.cloudinary.com/dwealmbfi/image/upload/v1769967857/make_the_background_2_xwqmiu.png"
+            alt="Enquiry Background"
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-black/60" />
         </div>
+      )}
 
-        <div className="border-l-2 border-black/20 pl-4">
-          <p className="text-black font-medium mb-2 text-sm">Regulations, continuously updated</p>
-          <p className="text-sm text-black/70 leading-relaxed">
-            More countries and national codes are added continuously to the knowledge base. Use
-            the <strong className="text-black">Regulations</strong> selector below the chat title
-            to choose the jurisdiction the answer should come from, or leave it on{" "}
-            <strong className="text-black">Auto</strong>.
-          </p>
-        </div>
-      </div>
-
-      {/* ============ FUTURO / RAZONAMIENTO ============ */}
-      <div className="max-w-4xl mb-12">
-        <p className="text-sm md:text-base text-black/70 leading-relaxed mb-4">
-          The goal is not only to provide answers, but to explain the reasoning behind them. The
-          system is being developed to analyse technical guidance, regulations, standards and
-          building knowledge while identifying the sources used to support every response.
-        </p>
-        <p className="text-sm md:text-base text-black/70 leading-relaxed">
-          Future versions of the assistant will provide references to building regulations,
-          planning guidance, approved documents, technical standards and source documentation,
-          enabling users to understand the basis of every recommendation and identify potential
-          risks, uncertainties and areas requiring professional judgement.
-        </p>
-      </div>
-
-      {/* ============ PREGUNTAS TÍPICAS ============ */}
-      <div className="max-w-4xl mb-12">
-        <p className="text-black font-medium mb-4 text-sm">Typical questions may include:</p>
-        <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2 text-sm text-black/70 leading-relaxed">
-          {[
-            "Can I build a 3 metre rear extension?",
-            "Do I need planning permission?",
-            "What insulation thickness should I use?",
-            "Should I install an air source heat pump?",
-            "What fire separation is required?",
-            "Can I convert my loft?",
-            "What ventilation strategy is most appropriate?",
-            "Which construction system is best for my project?",
-          ].map((q) => (
-            <li key={q} className="flex items-start gap-2">
-              <span className="text-red-600 leading-none mt-1">·</span>
-              <span>{q}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* ============ CHAT BOX ============ */}
+      {/* HEADER — DB+ reducido */}
       <div
-        ref={rootRef}
-        className="bg-white text-black rounded-2xl p-3 shadow-2xl border border-black/10 flex flex-col"
+        className={`fixed z-[40] flex items-center transition-all ${
+          stage === "intro"
+            ? "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 max-w-7xl px-10 justify-center"
+            : "top-24 left-10 translate-x-0 translate-y-0 pointer-events-none opacity-0 justify-start"
+        }`}
         style={{
-          height: 320,
-          maxHeight: 320,
-          overflow: "hidden",
-          overflowAnchor: "none",
-          overscrollBehavior: "contain",
+          transitionTimingFunction: "cubic-bezier(0.77, 0, 0.175, 1)",
+          transitionDuration: "1000ms",
+          width:
+            stage === "intro" ? "100%" : "calc(100% - 80px)",
         }}
       >
-        <div className="mb-2" style={{ flexShrink: 0 }}>
-          <h2 className="text-lg font-light mb-0.5">DB+ Analyst Chat</h2>
-        </div>
-
-        {/* Selector de jurisdicción */}
-        <div className="mb-2 flex items-center gap-1.5 flex-wrap" style={{ flexShrink: 0 }}>
-          <span className="text-[10px] uppercase tracking-[0.15em] text-black/50">Regulations</span>
-          <div className="flex gap-1">
-            {jurisdictions.map((j) => (
-              <button
-                key={j}
-                type="button"
-                onClick={() => setJurisdiction(j)}
-                className={`px-2.5 py-1 text-[11px] rounded-full transition-all ${
-                  jurisdiction === j
-                    ? "bg-red-600 text-white"
-                    : "bg-black/5 text-black/70 hover:bg-black/10"
-                }`}
-              >
-                {jurisdictionLabel[j]}
-              </button>
-            ))}
-          </div>
-          <span className="text-[10px] text-black/40 ml-1 truncate">
-            {jurisdiction === "auto"
-              ? "auto · UK default · more countries coming"
-              : jurisdiction === "uk"
-                ? "EU + UK · more countries coming"
-                : jurisdiction === "es"
-                  ? "EU + Spain · more countries coming"
-                  : `EU + ${jurisdictionLabel[jurisdiction]}`}
-          </span>
-        </div>
-
-        {/* Lista de mensajes */}
         <div
-          ref={messagesContainerRef}
-          className="pr-2 space-y-1.5 custom-scroll mb-2"
+          className="flex items-center gap-10 md:gap-16 lg:gap-24 transition-all shrink-0"
           style={{
-            flex: 1,
-            minHeight: 0,
-            overflowY: "auto",
-            overflowAnchor: "none",
-            overscrollBehavior: "contain",
+            transitionTimingFunction: "cubic-bezier(0.77, 0, 0.175, 1)",
+            transitionDuration: "1000ms",
+            transform:
+              stage === "gallery"
+                ? `scale(${scaleTarget})`
+                : "scale(1)",
+            transformOrigin: "left",
           }}
         >
-          {visibleHistory.map((msg, i) => {
-            const realIndex = firstVisibleIndex + i;
-            if (msg.role === "user") {
-              return (
-                <div key={realIndex} className="flex justify-end">
-                  <div
-                    className="bg-red-600 text-white px-3 py-1.5 rounded-xl rounded-br-none max-w-[85%] font-medium text-[12px]"
-                    style={clampStyle(1)}
-                    title={msg.text}
-                  >
-                    {msg.text}
-                  </div>
-                </div>
-              );
-            }
+          <div className="flex items-center gap-3 shrink-0">
+            <h2
+              className={`text-9xl font-light tracking-tighter transition-all ${
+                isEnquiry ? "text-white" : "text-black"
+              } ${
+                showDB
+                  ? "opacity-100 translate-y-0"
+                  : "opacity-0 translate-y-20"
+              }`}
+              style={{
+                fontSize:
+                  typeof window !== "undefined" &&
+                  window.innerWidth >= 768
+                    ? "10rem"
+                    : "8rem",
+                transitionTimingFunction:
+                  "cubic-bezier(0.23, 1, 0.32, 1)",
+                transitionDuration: "1000ms",
+              }}
+            >
+              DB
+            </h2>
 
-            if (msg.type === "chat") {
-              return (
-                <div key={realIndex} className="flex justify-start">
-                  <div
-                    className="bg-black/5 border border-black/10 rounded-xl rounded-bl-none p-2.5 max-w-[90%] text-black/90 leading-snug text-[12px]"
-                    style={clampStyle(2)}
-                    title={msg.text}
-                  >
-                    {msg.text}
-                  </div>
-                </div>
-              );
-            }
+            <span
+              className={`text-5xl md:text-7xl font-thin transition-all ${
+                isEnquiry ? "text-gray-300" : "text-gray-400"
+              } ${
+                showPlus
+                  ? "opacity-100 scale-100 rotate-0"
+                  : "opacity-0 scale-0 rotate-45"
+              }`}
+              style={{ transitionDuration: "700ms" }}
+            >
+              +
+            </span>
+          </div>
 
-            const isExpanded = expandedReports.has(realIndex);
-            const scenarios = msg.data?.scenarios || [];
+          <div
+            className="transition-all ease-out overflow-hidden flex-1"
+            style={{
+              transitionDuration: "700ms",
+              transform: showName
+                ? "translateX(0)"
+                : "translateX(-48px)",
+              opacity: showName ? 1 : 0,
+            }}
+          >
+            {isUrbanSection ? (
+              <div className="flex flex-col items-start justify-center">
+                <span
+                  className={`text-4xl md:text-6xl tracking-[0.15em] font-light leading-none block ${
+                    isEnquiry ? "text-white" : "text-black"
+                  }`}
+                >
+                  Masterplanning +
+                </span>
+                <span className="text-3xl md:text-5xl tracking-[0.15em] font-light text-gray-400 mt-4 leading-none block">
+                  Urban
+                </span>
+              </div>
+            ) : isDesignSection ? (
+              <div className="flex flex-col items-start justify-center">
+                <span
+                  className={`text-4xl md:text-6xl tracking-[0.15em] font-light leading-none block ${
+                    isEnquiry ? "text-white" : "text-black"
+                  }`}
+                >
+                  Design
+                </span>
+                <span className="text-3xl md:text-5xl tracking-[0.15em] font-light text-gray-400 mt-4 leading-none block">
+                  &amp; Management
+                </span>
+              </div>
+            ) : (
+              <span
+                className={`text-4xl md:text-6xl tracking-[0.15em] font-light block leading-none ${
+                  isEnquiry ? "text-white" : "text-black"
+                }`}
+              >
+                {isHomeSection ? "" : displayedCategory.name}
+              </span>
+            )}
+          </div>
+        </div>
 
-            return (
-              <div key={realIndex} className="flex justify-start">
-                <div className="bg-black/5 border border-black/10 rounded-xl rounded-bl-none p-3 w-full max-w-[95%] text-[12px]">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-red-600 font-semibold text-[12px]">Comprehensive Report</h3>
-                    <button
-                      type="button"
-                      onClick={() => toggleReport(realIndex)}
-                      className="text-[11px] px-2 py-0.5 rounded bg-black/5 hover:bg-black/10 text-black/70"
-                    >
-                      {isExpanded ? "Hide" : "Show full report"}
-                    </button>
-                  </div>
+        {/* Descripción de cabecera — excluimos Building Intelligence para no duplicar */}
+        {displayedCategory.description &&
+          !isHomeSection &&
+          !isDesignSection &&
+          !isEnquiry &&
+          !isProjectSupportSection &&
+          !isStructureSection &&
+          !isBehindDBSection &&
+          !isArchitectureSection &&
+          !isBuildingIntelligence && (
+            <div
+              className={`transition-all ease-out overflow-hidden flex-1 ${
+                stage === "gallery"
+                  ? "ml-6 md:ml-10 border-l border-black/20 pl-6 md:pl-10 max-w-3xl"
+                  : "pointer-events-none w-0 h-0"
+              }`}
+              style={{
+                transitionDuration: "1000ms",
+                opacity:
+                  stage === "gallery" && showDesc ? 1 : 0,
+                transform:
+                  stage === "gallery" && showDesc
+                    ? "translateX(0)"
+                    : "translateX(-40px)",
+              }}
+            >
+              {isUrbanSection ? (
+                <span className="font-light text-gray-400 leading-tight tracking-tight italic text-sm md:text-base lg:text-lg whitespace-pre-line">
+                  {urbanMasterplanningHeaderDescription}
+                </span>
+              ) : (
+                <div
+                  className="font-light text-gray-400 leading-tight tracking-tight italic text-sm md:text-base lg:text-lg whitespace-pre-line"
+                  dangerouslySetInnerHTML={{
+                    __html: displayedCategory.description,
+                  }}
+                />
+              )}
+            </div>
+          )}
+      </div>
 
-                  <p
-                    className="text-black/90 leading-snug text-[12px] mt-1"
-                    style={clampStyle(isExpanded ? 99 : 2)}
-                  >
-                    {msg.data?.summary}
-                  </p>
+      {/* CONTENEDOR DE SCROLL */}
+      <div
+        ref={scrollContainerRef}
+        className={`h-full w-full overflow-y-auto custom-scroll transition-opacity duration-1000 ${
+          stage === "gallery"
+            ? "opacity-100"
+            : "opacity-0 pointer-events-none"
+        }`}
+        style={{
+          scrollSnapType: isProjectJourney ? "y mandatory" : "auto",
+          scrollBehavior: "smooth",
+          paddingTop: isProjectJourney ? "0px" : "100px",
+        }}
+      >
+        <div
+          className={
+            isProjectJourney
+              ? "w-full h-full"
+              : "max-w-7xl mx-auto px-4 sm:px-10 pb-48"
+          }
+        >
+          {isEnquiry ? (
+            // SECCIÓN ENQUIRY
+            <div className="max-w-7xl mx-auto relative z-[50] px-10 py-20">
+              <div className="relative z-[60]">
+                <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 md:gap-10">
+                  <aside className="bg-neutral-900/95 text-white rounded-2xl p-8 md:p-10 shadow-2xl border border-white/10">
+                    <h3 className="text-3xl md:text-4xl font-light leading-tight">
+                      Contact
+                      <br />
+                      Information
+                    </h3>
 
-                  {isExpanded && scenarios.length > 0 && (
-                    <div className="mt-2 space-y-2">
-                      {scenarios.map((s: any, idx: number) => (
-                        <div key={idx} className="bg-black/5 rounded-md p-2 border border-black/5">
-                          <h4 className="text-red-600 font-bold text-[12px] mb-1">{s.scenario}</h4>
-                          <p className="text-[11px] text-black/60 mb-1">Applies when: {s.applies_when}</p>
-                          <p className="text-black font-medium text-[12px] mb-1">{s.requirement}</p>
-                          <blockquote className="text-[11px] text-black/50 border-l-2 border-red-500 pl-2 italic">
-                            "{s.quote}"
-                          </blockquote>
+                    <div className="mt-8 space-y-6 text-white/80">
+                      <div>
+                        <div className="text-[11px] tracking-[0.25em] text-white/50 uppercase">
+                          Office
                         </div>
-                      ))}
+                        <div className="mt-2 text-base leading-6">
+                          108 Kestrel Road, Corby,
+                          <br />
+                          Northamptonshire, England
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="text-[11px] tracking-[0.25em] text-white/50 uppercase">
+                          Telephone
+                        </div>
+                        <div className="mt-2 text-base">
+                          +44 07955018937
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="text-[11px] tracking-[0.25em] text-white/50 uppercase">
+                          Email
+                        </div>
+                        <a
+                          href="mailto:db@dbsdesigner.com"
+                          className="mt-2 block text-base text-red-400 hover:text-red-300"
+                        >
+                          db@dbsdesigner.com
+                        </a>
+                      </div>
                     </div>
+                  </aside>
+
+                  <section className="bg-neutral-800/70 backdrop-blur-sm rounded-2xl p-6 md:p-8 border border-white/10 shadow-2xl text-white">
+                    <form
+                      onSubmit={handleEnquirySubmit}
+                      className="space-y-6"
+                    >
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                          <label className="block text-[11px] tracking-[0.25em] text-white/70 uppercase mb-2">
+                            Full Name
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="John Doe"
+                            className="w-full bg-neutral-700/60 border border-white/15 rounded-md px-4 py-3 outline-none placeholder-white/40 focus:ring-2 focus:ring-white/20"
+                            value={formData.name}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                name: e.target.value,
+                              })
+                            }
+                            disabled={isSending}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] tracking-[0.25em] text-white/70 uppercase mb-2">
+                            Email Address
+                          </label>
+                          <input
+                            type="email"
+                            required
+                            placeholder="john@example.com"
+                            className="w-full bg-neutral-700/60 border border-white/15 rounded-md px-4 py-3 outline-none placeholder-white/40 focus:ring-2 focus:ring-white/20"
+                            value={formData.email}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                email: e.target.value,
+                              })
+                            }
+                            disabled={isSending}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] tracking-[0.25em] text-white/70 uppercase mb-2">
+                          Project Brief
+                        </label>
+                        <textarea
+                          required
+                          placeholder="Tell us about your architectural vision..."
+                          className="w-full h-44 bg-neutral-700/60 border border-white/15 rounded-md px-4 py-3 outline-none placeholder-white/40 focus:ring-2 focus:ring-white/20"
+                          value={formData.message}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              message: e.target.value,
+                            })
+                          }
+                          disabled={isSending}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] tracking-[0.25em] text-white/70 uppercase mb-3">
+                          Attachments
+                        </label>
+
+                        <div
+                          className={[
+                            "rounded-xl border-2 border-dashed cursor-pointer",
+                            dragActive
+                              ? "border-red-500 bg-red-500/10"
+                              : "border-white/20 bg-neutral-700/40",
+                            "p-6 md:p-8 transition-colors",
+                          ].join(" ")}
+                          onClick={() =>
+                            !isSending && fileInputRef.current?.click()
+                          }
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setDragActive(true);
+                          }}
+                          onDragLeave={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setDragActive(false);
+                          }}
+                          onDrop={onDropFiles}
+                        >
+                          <div className="flex flex-col items-center text-center gap-3 pointer-events-none">
+                            <div className="p-3 rounded-full bg-white/10 border border-white/10">
+                              <Upload className="w-6 h-6 text-white/80" />
+                            </div>
+
+                            <div className="text-sm">
+                              <span className="text-white">
+                                Drag &amp; drop files here
+                              </span>{" "}
+                              <span className="text-white/60">or</span>{" "}
+                              <span className="text-red-400 underline">
+                                click to browse
+                              </span>
+                            </div>
+
+                            <div className="text-xs text-white/50">
+                              Blueprints, PDFs, images… Large files supported.
+                            </div>
+
+                            {(isUploading ||
+                              items.some(
+                                (it) => it.status === "uploading"
+                              )) && (
+                              <div className="text-[11px] uppercase tracking-[0.25em] text-white/60 mt-2">
+                                Uploading…
+                              </div>
+                            )}
+                          </div>
+
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            className="hidden"
+                            multiple
+                            onChange={onSelectFiles}
+                            disabled={isSending}
+                          />
+                        </div>
+
+                        {items.length > 0 && (
+                          <div className="mt-5 space-y-3">
+                            {items.map((it) => (
+                              <div
+                                key={it.id}
+                                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3"
+                              >
+                                <div className="flex items-start gap-3">
+                                  <div className="mt-0.5">
+                                    {it.status === "uploaded" ? (
+                                      <CheckCircle className="w-4 h-4 text-green-400" />
+                                    ) : it.status === "error" ? (
+                                      <AlertCircle className="w-4 h-4 text-red-400" />
+                                    ) : (
+                                      <FileIcon className="w-4 h-4 text-white/70" />
+                                    )}
+                                  </div>
+
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-2">
+                                      <div className="text-sm text-white/90 truncate">
+                                        {it.name}
+                                      </div>
+                                      <div className="text-[11px] text-white/50">
+                                        · {formatBytes(it.size)}
+                                      </div>
+                                    </div>
+
+                                    {it.status === "uploading" && (
+                                      <div className="mt-2">
+                                        <div className="w-full bg-white/10 rounded-full h-2 overflow-hidden">
+                                          <div
+                                            className="h-2 bg-red-500 transition-all"
+                                            style={{
+                                              width: `${it.progress}%`,
+                                            }}
+                                          />
+                                        </div>
+                                        <div className="text-[11px] text-white/60 mt-1">
+                                          {it.progress}%
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {it.status === "error" && (
+                                      <div className="text-xs text-red-400 mt-2">
+                                        {it.error || "Upload failed"}
+                                      </div>
+                                    )}
+
+                                    {it.status === "uploaded" && it.url && (
+                                      <div className="mt-2 flex items-center gap-3">
+                                        <a
+                                          href={it.url}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className="inline-flex items-center gap-1.5 text-xs text-red-300 hover:text-red-200 underline"
+                                        >
+                                          <Link2 className="w-3.5 h-3.5" />
+                                          Open file
+                                        </a>
+
+                                        <button
+                                          type="button"
+                                          onClick={async () => {
+                                            try {
+                                              await navigator.clipboard.writeText(
+                                                it.url!
+                                              );
+                                            } catch {}
+                                          }}
+                                          className="text-xs text-white/60 hover:text-white"
+                                        >
+                                          Copy URL
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => removeItem(it.id)}
+                                    className="text-white/40 hover:text-red-400 transition-colors"
+                                  >
+                                    <CloseIcon className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+
+                            {items.some((x) => x.status === "error") && (
+                              <div className="pt-1">
+                                <button
+                                  type="button"
+                                  onClick={clearErrored}
+                                  className="text-xs text-white/60 hover:text-white underline"
+                                >
+                                  Clear failed uploads
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isSending || isUploading}
+                        className="flex items-center gap-6 mt-2 bg-white text-black px-10 py-4 rounded-full shadow-2xl hover:bg-red-600 hover:text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <span className="text-xs font-bold tracking-[0.4em] uppercase">
+                          {isSending
+                            ? "Transmitting..."
+                            : isUploading
+                              ? "Uploading…"
+                              : "Submit to db+"}
+                        </span>
+
+                        {isSending || isUploading ? (
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                        ) : (
+                          <ChevronRight className="w-5 h-5" />
+                        )}
+                      </button>
+
+                      {enquiryStep >= 4 && (
+                        <div className="py-16 flex flex-col items-center text-center space-y-6">
+                          <div className="p-5 bg-white rounded-full">
+                            <CheckCircle className="w-14 h-14 text-red-600" />
+                          </div>
+
+                          <div>
+                            <h4 className="text-2xl font-light text-white">
+                              Vision Received
+                            </h4>
+                            <p className="text-white/70 mt-2 leading-tight max-w-md">
+                              Your project details and documents have been
+                              submitted to{" "}
+                              <span className="text-red-400">
+                                db@dbsdesigner.com
+                              </span>
+                              . We will review your vision and contact you
+                              shortly.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </form>
+                  </section>
+                </div>
+              </div>
+            </div>
+          ) : isBehindDBSection ? (
+            <div
+              className={`max-w-6xl mx-auto relative z-10 text-white pt-20 transition-opacity duration-1000 px-4 sm:px-10 ${
+                showGalleryItems ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-20 items-start w-full">
+                <div className="md:col-span-1 p-8 bg-black/40 backdrop-blur-md rounded-2xl border border-white/10 shadow-xl">
+                  <div
+                    className="text-base md:text-lg lg:text-xl font-light leading-tight text-justify"
+                    dangerouslySetInnerHTML={{
+                      __html: displayedCategory.description,
+                    }}
+                  />
+                </div>
+
+                <div className="md:col-span-1 w-full overflow-hidden shadow-2xl rounded-2xl border border-white/10">
+                  <img
+                    src={displayedCategory.imageUrl}
+                    alt={displayedCategory.name}
+                    className="w-full h-auto object-cover"
+                    style={{
+                      aspectRatio:
+                        typeof window !== "undefined" &&
+                        window.innerWidth < 768
+                          ? "1/1"
+                          : "unset",
+                    }}
+                    loading="lazy"
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div
+              className={`transition-opacity duration-1000 ${
+                showGalleryItems ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              {/* =====================================================
+                  SECCIÓN BUILDING INTELLIGENCE
+                  La descripción completa (intro, fiabilidad, futuro,
+                  preguntas típicas) ya está dentro del componente
+                  BuildingIntelligenceAssistant. Aquí NO duplicamos
+                  displayedCategory.description.
+                 ===================================================== */}
+              {isBuildingIntelligence && (
+                <div className="mb-12">
+                  <div className="px-4 sm:px-10 mb-12">
+                    <BuildingIntelligenceAssistant />
+                  </div>
+
+                  <div className="px-4 sm:px-10">
+                    {(techHistory.length > 0 || activeArticle) && (
+                      <button
+                        onClick={handleTechGoBack}
+                        className="inline-flex items-center gap-2 text-red-600 hover:text-red-800 mb-6 transition-colors"
+                      >
+                        <ArrowLeft className="w-4 h-4" />
+                        <span>Back</span>
+                      </button>
+                    )}
+
+                    {activeArticle && (
+                      <div className="mt-4">{activeArticle}</div>
+                    )}
+
+                    {!activeArticle && (
+                      <>
+                        {currentTechNodes.length === 0 ? (
+                          <p className="text-gray-500">
+                            No hay elementos en este nivel.
+                          </p>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+                            {currentTechNodes.map((node) => (
+                              <div
+                                key={node.id}
+                                onClick={() => handleTechNodeClick(node)}
+                                className="group cursor-pointer transition-transform duration-300 hover:scale-105"
+                              >
+                                <div className="bg-white rounded-2xl shadow-lg overflow-hidden border border-gray-100 hover:shadow-xl transition-shadow">
+                                  <div
+                                    className="w-full overflow-hidden bg-gray-50 flex items-center justify-center p-4"
+                                    style={{ minHeight: "16rem" }}
+                                  >
+                                    {node.imageUrl ? (
+                                      <img
+                                        src={node.imageUrl}
+                                        alt={node.title}
+                                        className="w-auto h-64 object-contain group-hover:scale-110 transition-transform duration-500"
+                                      />
+                                    ) : (
+                                      <div className="h-64 w-full flex items-center justify-center group-hover:scale-110 transition-transform duration-500">
+                                        {node.icon}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <div className="p-4 text-center">
+                                    <h4 className="font-medium text-lg text-gray-800">
+                                      {node.title}
+                                    </h4>
+
+                                    {node.description && (
+                                      <p className="text-sm text-gray-500 mt-1">
+                                        {node.description}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* RESTO DE SECCIONES */}
+              {(isUrbanSection ||
+                isStructureSection ||
+                isDesignSection ||
+                isProjectSupportSection ||
+                isArchitectureSection ||
+                isProjectJourney) && (
+                <div className="flex flex-col gap-12">
+                  {isProjectJourney && (
+                    <ProjectJourney
+                      onNavigateToEnquiry={navigateToEnquiry}
+                    />
+                  )}
+
+                  {!isProjectJourney && !isBuildingIntelligence && (
+                    <div
+                      className="text-black font-normal text-lg md:text-xl leading-tight px-4 sm:px-10 mt-24"
+                      dangerouslySetInnerHTML={{
+                        __html: displayedCategory.description,
+                      }}
+                    />
                   )}
                 </div>
-              </div>
-            );
-          })}
+              )}
 
-          {loading && (
-            <div className="flex justify-start">
-              <div className="bg-black/5 border border-black/10 rounded-xl rounded-bl-none p-2.5 flex items-center gap-2">
-                <div className="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
-                <span className="text-black/70 text-[12px]">{loadingStage}</span>
-              </div>
+              {!isProjectJourney && !isBuildingIntelligence && (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-12 gap-y-24 px-4 sm:px-10 mt-32">
+                    {displayedCategory.projects.map((project) => (
+                      <ProjectCard
+                        key={project.id}
+                        project={project}
+                        onClick={onProjectClick}
+                        currentSectionName={currentSectionName}
+                      />
+                    ))}
+                  </div>
+
+                  {isDesignSection && (
+                    <div className="flex flex-col gap-24 mt-32 mb-16 max-w-5xl mx-auto px-4 sm:px-10">
+                      <div className="p-10 bg-black/40 backdrop-blur-md rounded-2xl border border-white/10 shadow-xl">
+                        <div
+                          className="text-black leading-tight"
+                          dangerouslySetInnerHTML={{ __html: isoContent }}
+                        />
+                      </div>
+
+                      <div className="w-full overflow-hidden rounded-2xl shadow-2xl border border-white/10">
+                        <img
+                          src="https://res.cloudinary.com/dwealmbfi/image/upload/v1771155566/Gemini_Generated_Image_867rii867rii867r_czfvu7.png"
+                          alt="Design & Management Vision"
+                          className="w-full h-auto object-cover"
+                          loading="lazy"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {isUrbanSection && (
+                    <div className="mt-32 mb-16 max-w-5xl mx-auto px-4 sm:px-10">
+                      <div className="w-full overflow-hidden rounded-2xl shadow-2xl border border-white/10">
+                        <img
+                          src="https://res.cloudinary.com/dwealmbfi/image/upload/v1770138676/dibujo_limpio_profesional_1_i078jd.png"
+                          alt="Urban Masterplanning Drawing"
+                          className="w-full h-auto object-cover"
+                          loading="lazy"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           )}
         </div>
 
-        {error && (
-          <div className="mb-2 p-2 bg-red-500/10 text-red-700 text-[11px] rounded-md text-center" style={{ flexShrink: 0 }}>
-            {error}
-          </div>
-        )}
-
-        <div className="pt-2 border-t border-black/10 flex flex-col gap-2" style={{ flexShrink: 0 }}>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && ask(false)}
-              placeholder="Ask a quick question..."
-              className="flex-1 p-2 rounded-lg bg-black/5 border border-black/20 text-black placeholder-black/40 outline-none focus:ring-2 focus:ring-red-500/50 text-[12px]"
-              disabled={loading}
-            />
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => ask(false)}
-              disabled={loading || !question.trim()}
-              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium disabled:opacity-50 text-[12px]"
-            >
-              Send
-            </button>
-          </div>
-
-          {history.filter((m) => m.role === "user").length >= 1 && (
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => ask(true)}
-              disabled={loading}
-              className="w-full py-1.5 bg-black/5 hover:bg-black/10 border border-black/20 rounded-lg transition text-[12px] font-medium flex items-center justify-center gap-2"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              Generate Comprehensive Final Report
-            </button>
-          )}
-        </div>
+        {/* FOOTER */}
+        <Footer />
       </div>
     </div>
   );
 };
 
-export default BuildingIntelligenceAssistant;
+export default SectionView;
