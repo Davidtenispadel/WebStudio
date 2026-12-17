@@ -101,19 +101,21 @@ const Header: React.FC<HeaderProps> = ({
 
   return (
     <>
-      {/* Pulso de Building Intelligence: escala 1 → 1.06 y color → rojo en el pico */}
+      {/* Pulso de Building Intelligence: escala + color rojo (sin desactivar en Reduce Motion) */}
       <style>{`
         @keyframes biPulse {
           0%, 100% { transform: scale(1); }
-          50%      { transform: scale(1.06); color: #dc2626; }
+          50%      { transform: scale(1.10); color: #dc2626; }
+        }
+        @keyframes biPulseBg {
+          0%, 100% { background-color: rgba(220,38,38,0); }
+          50%      { background-color: rgba(220,38,38,0.10); }
         }
         .bi-pulse {
           transform-origin: center;
-          animation: biPulse 1.8s ease-in-out infinite;
-          will-change: transform, color;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .bi-pulse { animation: none; }
+          border-radius: 6px;
+          animation: biPulse 1.6s ease-in-out infinite, biPulseBg 1.6s ease-in-out infinite;
+          will-change: transform, color, background-color;
         }
       `}</style>
 
