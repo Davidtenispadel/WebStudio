@@ -114,18 +114,18 @@ const Studio: React.FC = () => {
         }
         text-black relative z-0`}
     >
-      {/* Animación: latido lento — aparece, permanece, desaparece, negro total, repite */}
+      {/* Animación: latido muy lento — aparece 6s, permanece 2s, desaparece 6s, negro 3s */}
       <style>{`
         @keyframes heroBreath {
-          0%   { opacity: 0; }
-          27%  { opacity: 1; }
-          45%  { opacity: 1; }
-          73%  { opacity: 0; }
-          100% { opacity: 0; }
+          0%     { opacity: 0; }
+          35.3%  { opacity: 1; }
+          47.1%  { opacity: 1; }
+          82.4%  { opacity: 0; }
+          100%   { opacity: 0; }
         }
         .hero-breath {
           opacity: 0;
-          animation: heroBreath 11s ease-in-out infinite;
+          animation: heroBreath 17s ease-in-out infinite;
           will-change: opacity;
         }
         @media (prefers-reduced-motion: reduce) {
