@@ -114,7 +114,8 @@ const Studio: React.FC = () => {
         }
         text-black relative z-0`}
     >
-      {/* Animación: fade-in 12s, hold 2s, fade-out 6s, negro 3s → 23s por ciclo */}
+      {/* Desktop: latido (fade-in 12s, hold 2s, fade-out 6s, negro 3s → 23s).
+          Móvil: barrido derecha → izquierda, sale y vuelve a entrar por la derecha (12s). */}
       <style>{`
         @keyframes heroBreath {
           0%     { opacity: 0; }
@@ -123,13 +124,24 @@ const Studio: React.FC = () => {
           87%    { opacity: 0; }
           100%   { opacity: 0; }
         }
-        .hero-breath {
+        @keyframes heroSweepMobile {
+          0%   { transform: translateX(120vw); }
+          100% { transform: translateX(-120vw); }
+        }
+        .hero-title-anim {
           opacity: 0;
           animation: heroBreath 23s ease-in-out infinite;
           will-change: opacity;
         }
+        @media (max-width: 767px) {
+          .hero-title-anim {
+            opacity: 1;
+            animation: heroSweepMobile 12s ease-in-out infinite;
+            will-change: transform;
+          }
+        }
         @media (prefers-reduced-motion: reduce) {
-          .hero-breath { animation: none; opacity: 1; }
+          .hero-title-anim { animation: none; opacity: 1; transform: none; }
         }
       `}</style>
 
@@ -137,10 +149,10 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-black">
-          {/* HERO TITLE — centrado y quieto, latido lento */}
+          {/* HERO TITLE — desktop: latido / móvil: barrido derecha → izquierda */}
           <div className="flex absolute inset-0 items-start md:items-center justify-center pointer-events-none select-none z-10 px-3 md:px-0 pt-40 md:pt-0 overflow-hidden">
-            <div className="hero-breath">
-              <span className="block whitespace-nowrap text-3xl sm:text-4xl md:text-6xl lg:text-7xl xl:text-8xl tracking-[0.02em] md:tracking-[0.05em] font-light text-white leading-none">
+            <div className="hero-title-anim">
+              <span className="block whitespace-nowrap text-lg sm:text-xl md:text-6xl lg:text-7xl xl:text-8xl tracking-[0.02em] md:tracking-[0.05em] font-light text-white leading-none">
                 DB
                 <span
                   className="font-thin"
