@@ -127,31 +127,18 @@ const Studio: React.FC = () => {
         }
         text-black relative z-0`}
     >
-      {/* Animación: entra izq (0,8s) → centro (3s) → sale der (0,6s) → reinicio */}
+      {/* Animación: fade muy tenue, sin movimiento */}
       <style>{`
-        @keyframes heroFlow {
-          0% {
-            transform: translateX(-130vw);
-            animation-timing-function: ease-out;
-          }
-          18.18% {
-            transform: translateX(0);
-            animation-timing-function: linear;
-          }
-          86.36% {
-            transform: translateX(0);
-            animation-timing-function: ease-in;
-          }
-          100% {
-            transform: translateX(130vw);
-          }
+        @keyframes heroBreath {
+          0%, 100% { opacity: 0.55; }
+          50%      { opacity: 1; }
         }
-        .hero-sway {
-          animation: heroFlow 4.4s infinite;
-          will-change: transform;
+        .hero-breath {
+          animation: heroBreath 7s ease-in-out infinite;
+          will-change: opacity;
         }
         @media (prefers-reduced-motion: reduce) {
-          .hero-sway { animation: none; transform: translateX(0); }
+          .hero-breath { animation: none; opacity: 1; }
         }
       `}</style>
 
@@ -159,14 +146,14 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-neutral-900">
-          {/* HERO TITLE — entra por la izquierda, permanece, sale por la derecha */}
+          {/* HERO TITLE — centrado y quieto, con respiración tenue */}
           <div className="flex absolute inset-0 items-start md:items-center justify-center pointer-events-none select-none z-10 px-3 md:px-0 pt-40 md:pt-0 overflow-hidden">
             <div
-              className={`hero-sway transition-opacity duration-1000 ${
+              className={`transition-opacity duration-1000 ${
                 heroVisible ? 'opacity-100' : 'opacity-0'
               }`}
             >
-              <span className="block whitespace-nowrap text-3xl sm:text-4xl md:text-6xl lg:text-7xl xl:text-8xl tracking-[0.02em] md:tracking-[0.05em] font-light text-white leading-none">
+              <span className="hero-breath block whitespace-nowrap text-3xl sm:text-4xl md:text-6xl lg:text-7xl xl:text-8xl tracking-[0.02em] md:tracking-[0.05em] font-light text-white leading-none">
                 DB
                 <span
                   className="font-thin"
