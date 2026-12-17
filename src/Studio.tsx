@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Header from './components/Header';
 import Footer from './components/Footer';
@@ -23,6 +23,19 @@ const Studio: React.FC = () => {
   const [chatMessage, setChatMessage] = useState('');
   const [chatHistory, setChatHistory] = useState<{ role: 'user' | 'assistant'; text: string }[]>([]);
   const [isTyping, setIsTyping] = useState(false);
+
+  // ==== HERO VIDEOS (encadenados 1 → 2 → 1 → …) ====
+  const video1Ref = useRef<HTMLVideoElement>(null);
+  const video2Ref = useRef<HTMLVideoElement>(null);
+  const [activeVideo, setActiveVideo] = useState<1 | 2>(1);
+
+  useEffect(() => {
+    if (!isHome) return;
+    const v = activeVideo === 1 ? video1Ref.current : video2Ref.current;
+    if (!v) return;
+    try { v.currentTime = 0; } catch {}
+    v.play().catch(() => {});
+  }, [activeVideo, isHome]);
 
   const activeCategory: CategoryGroup | null = React.useMemo(() => {
     if (isHome) return null;
@@ -145,7 +158,34 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-black">
-          {/* HERO TITLE — desktop: latido / móvil: barrido derecha → izquierda */}
+          {/* ===== VÍDEO 1 (fondo) ===== */}
+          <video
+            ref={video1Ref}
+            src="https://res.cloudinary.com/dwealmbfi/video/upload/v1797526373/Untitled_asset_fado8b.mp4"
+            muted
+            playsInline
+            preload="auto"
+            onEnded={() => setActiveVideo(2)}
+            className="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
+            style={{ opacity: activeVideo === 1 ? 1 : 0 }}
+          />
+
+          {/* ===== VÍDEO 2 (fondo) ===== */}
+          <video
+            ref={video2Ref}
+            src="https://res.cloudinary.com/dwealmbfi/video/upload/v1797526368/Output_1_jszjmg.mp4"
+            muted
+            playsInline
+            preload="auto"
+            onEnded={() => setActiveVideo(1)}
+            className="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
+            style={{ opacity: activeVideo === 2 ? 1 : 0 }}
+          />
+
+          {/* Capa oscura suave para que el texto blanco siga leyéndose */}
+          <div className="absolute inset-0 bg-black/30 z-[5]" />
+
+          {/* HERO TITLE — encima de los vídeos, con su animación intacta */}
           <div className="flex absolute inset-0 items-start md:items-center justify-center pointer-events-none select-none z-10 px-3 md:px-0 pt-40 md:pt-0 overflow-hidden">
             <div className="hero-title-anim">
               <span className="block whitespace-nowrap text-lg sm:text-xl md:text-6xl lg:text-7xl xl:text-8xl tracking-[0.02em] md:tracking-[0.05em] font-light text-white leading-none">
