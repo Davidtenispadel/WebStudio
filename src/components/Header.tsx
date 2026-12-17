@@ -96,8 +96,27 @@ const Header: React.FC<HeaderProps> = ({
   const containerPadding = isLandscape ? 'p-2' : 'p-4';
   const navPadding = isLandscape ? 'p-2 pt-1' : 'p-4 pt-3';
 
+  const isBuildingIntelligence = (name: string) =>
+    name === 'Building Intelligence';
+
   return (
     <>
+      {/* Pulso de Building Intelligence: escala 1 → 1.06 y color → rojo en el pico */}
+      <style>{`
+        @keyframes biPulse {
+          0%, 100% { transform: scale(1); }
+          50%      { transform: scale(1.06); color: #dc2626; }
+        }
+        .bi-pulse {
+          transform-origin: center;
+          animation: biPulse 1.8s ease-in-out infinite;
+          will-change: transform, color;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .bi-pulse { animation: none; }
+        }
+      `}</style>
+
       <header
         className={`fixed top-0 left-0 w-full backdrop-blur-md border-b transition-colors duration-500 ${
           isDarkBackground
@@ -119,15 +138,22 @@ const Header: React.FC<HeaderProps> = ({
 
           {/* DESKTOP NAV */}
           <nav className="hidden md:flex items-center gap-10 text-[12px] tracking-[0.15em] font-light">
-            {CATEGORIES.map((category) => (
-              <button
-                key={category.id}
-                onClick={() => handleMenuItemClick(category.name)}
-                className={`${navLinkColorClass} transition-all hover:scale-105 active:scale-95`}
-              >
-                {category.name === StudioSection.ENQUIRY ? 'Contact' : category.name}
-              </button>
-            ))}
+            {CATEGORIES.map((category) => {
+              const bi = isBuildingIntelligence(category.name);
+              return (
+                <button
+                  key={category.id}
+                  onClick={() => handleMenuItemClick(category.name)}
+                  className={`${navLinkColorClass} ${
+                    bi
+                      ? 'bi-pulse'
+                      : 'transition-all hover:scale-105 active:scale-95'
+                  }`}
+                >
+                  {category.name === StudioSection.ENQUIRY ? 'Contact' : category.name}
+                </button>
+              );
+            })}
           </nav>
 
           {/* Botón hamburguesa móvil */}
@@ -165,7 +191,7 @@ const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={handleMobileHeaderHome}
             className={`text-left ${
-              isLandscape ? 'text-[13px]' : 'text-[15px]'
+              isLandscape ? 'text-xs' : 'text-sm'
             } font-light tracking-[0.03em] text-black leading-tight whitespace-normal hover:text-red-600 active:scale-95 transition-all`}
             aria-label="Go to home page"
           >
@@ -181,16 +207,21 @@ const Header: React.FC<HeaderProps> = ({
         </div>
 
         <nav className={`flex flex-col ${navPadding} ${buttonGap}`}>
-          {CATEGORIES.map((category) => (
-            <button
-              key={category.id}
-              onClick={() => handleMenuItemClick(category.name)}
-              className={`text-left ${buttonTextSize} tracking-[0.03em] ${buttonPadding} px-2 hover:text-red-600 active:scale-105 active:bg-gray-50 transition-all duration-75 rounded-md`}
-              style={{ WebkitTapHighlightColor: 'rgba(0,0,0,0.05)' }}
-            >
-              {category.name === StudioSection.ENQUIRY ? 'Contact' : category.name}
-            </button>
-          ))}
+          {CATEGORIES.map((category) => {
+            const bi = isBuildingIntelligence(category.name);
+            return (
+              <button
+                key={category.id}
+                onClick={() => handleMenuItemClick(category.name)}
+                className={`text-left ${buttonTextSize} tracking-[0.03em] ${buttonPadding} px-2 hover:text-red-600 active:scale-105 active:bg-gray-50 transition-all duration-75 rounded-md ${
+                  bi ? 'bi-pulse' : ''
+                }`}
+                style={{ WebkitTapHighlightColor: 'rgba(0,0,0,0.05)' }}
+              >
+                {category.name === StudioSection.ENQUIRY ? 'Contact' : category.name}
+              </button>
+            );
+          })}
           <div style={{ height: isLandscape ? 15 : 20 }} />
         </nav>
       </div>
