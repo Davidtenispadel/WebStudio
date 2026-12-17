@@ -127,23 +127,23 @@ const Studio: React.FC = () => {
         }
         text-black relative z-0`}
     >
-      {/* Animación: sale por la derecha y vuelve a entrar por la derecha */}
+      {/* Animación: entra por la izquierda → centro (pausa) → sale por la derecha → reinicio off-screen */}
       <style>{`
-        @keyframes heroExitRight {
-          0%   { transform: translateX(0); }
-          5%   { transform: translateX(0); }      /* pausa breve en el centro */
-          45%  { transform: translateX(120vw); }  /* sale por la derecha */
-          55%  { transform: translateX(120vw); }  /* off-screen (derecha) */
-          100% { transform: translateX(0); }      /* vuelve a entrar desde la derecha */
+        @keyframes heroFlow {
+          0%   { transform: translateX(-130vw); }
+          40%  { transform: translateX(0); }
+          45%  { transform: translateX(0); }
+          85%  { transform: translateX(130vw); }
+          100% { transform: translateX(130vw); }
         }
         .hero-sway {
-          animation: heroExitRight 7s ease-in-out infinite;
-          animation-delay: 0.8s; /* deja que termine el fade-in */
+          animation: heroFlow 14s ease-in-out infinite;
+          animation-delay: 0.8s;
           will-change: transform;
         }
         @media (max-width: 767px) {
           .hero-sway {
-            animation: heroExitRight 5s ease-in-out infinite;
+            animation: heroFlow 10s ease-in-out infinite;
             animation-delay: 0.8s;
           }
         }
@@ -156,11 +156,11 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-neutral-900">
-          {/* HERO TITLE — un poco más grande, sale/entra por la derecha */}
+          {/* HERO TITLE — más grande, entra por la izquierda, sale por la derecha */}
           <div className="flex absolute inset-0 items-start md:items-center justify-center pointer-events-none select-none z-10 px-3 md:px-0 pt-40 md:pt-0">
             <div className="hero-sway">
               <span
-                className={`block text-left text-xl sm:text-2xl md:text-4xl lg:text-5xl xl:text-6xl tracking-[0.03em] md:tracking-[0.08em] font-light text-white leading-none whitespace-nowrap transition-opacity duration-1000 ${
+                className={`block text-left text-2xl sm:text-3xl md:text-5xl lg:text-6xl xl:text-7xl tracking-[0.02em] md:tracking-[0.06em] font-light text-white leading-none whitespace-nowrap transition-opacity duration-1000 ${
                   heroVisible ? 'opacity-100' : 'opacity-0'
                 }`}
               >
