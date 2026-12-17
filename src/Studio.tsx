@@ -114,18 +114,18 @@ const Studio: React.FC = () => {
         }
         text-black relative z-0`}
     >
-      {/* Animación: latido lento — aparece, desaparece, negro total, repite */}
+      {/* Animación: latido lento — aparece, permanece, desaparece, negro total, repite */}
       <style>{`
         @keyframes heroBreath {
-          0%    { opacity: 0; }
-          28.6% { opacity: 1; }
-          42.9% { opacity: 1; }
-          71.4% { opacity: 0; }
-          100%  { opacity: 0; }
+          0%   { opacity: 0; }
+          27%  { opacity: 1; }
+          45%  { opacity: 1; }
+          73%  { opacity: 0; }
+          100% { opacity: 0; }
         }
         .hero-breath {
           opacity: 0;
-          animation: heroBreath 7s ease-in-out infinite;
+          animation: heroBreath 11s ease-in-out infinite;
           will-change: opacity;
         }
         @media (prefers-reduced-motion: reduce) {
@@ -144,7 +144,7 @@ const Studio: React.FC = () => {
                 DB
                 <span
                   className="font-thin"
-                  style={{ fontSize: '0.5em', verticalAlign: '0.2em', lineHeight: 0 }}
+                  style={{ fontSize: '0.5em', verticalAlign: '0.3em', lineHeight: 0 }}
                 >
                   +
                 </span>{' '}
