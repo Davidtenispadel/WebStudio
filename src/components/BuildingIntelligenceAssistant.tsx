@@ -40,7 +40,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
-    console.log("%c[BI Chat] v16 — textos consolidados", "color:#e11d48;font-weight:bold;font-size:12px");
+    console.log("%c[BI Chat] v17 — sin typical questions + tipografía unificada", "color:#e11d48;font-weight:bold;font-size:12px");
   }, []);
 
   const findScrollableAncestor = (el: HTMLElement | null): HTMLElement | null => {
@@ -231,13 +231,13 @@ const BuildingIntelligenceAssistant: React.FC = () => {
 
   return (
     <div className="w-full">
-      {/* ============ BLOQUE INTRO (qué hace y para quién) ============ */}
+      {/* ============ BLOQUE INTRO (referencia tipográfica) ============ */}
       <div className="max-w-4xl mb-12">
         <p className="text-[10px] uppercase tracking-[0.3em] text-black/50 mb-3">
           Building Intelligence
         </p>
         <h2 className="text-2xl md:text-3xl font-light leading-tight mb-5">
-          An AI assistant for homeowners, architects and construction professionals
+          AI assistant for homeowners, architects and construction professionals
         </h2>
         <p className="text-base md:text-lg text-black/70 leading-relaxed">
           Ask questions about house extensions, loft conversions, new-build homes, planning permission,
@@ -246,18 +246,18 @@ const BuildingIntelligenceAssistant: React.FC = () => {
         </p>
       </div>
 
-      {/* ============ FIABILIDAD (qué hace exactamente + jurisdicción + verificación) ============ */}
+      {/* ============ FIABILIDAD ============ */}
       <div className="max-w-4xl mb-12 pt-8 border-t border-black/10">
-        <h3 className="text-xl md:text-2xl font-light leading-tight mb-4">
-          An AI assistant that answers from the actual building regulations
+        <h3 className="text-2xl md:text-3xl font-light leading-tight mb-5">
+          Answers from the actual building regulations
         </h3>
-        <p className="text-sm md:text-base text-black/70 leading-relaxed mb-4">
+        <p className="text-base md:text-lg text-black/70 leading-relaxed mb-4">
           Every answer is quoted from the official code — with the exact document, page and article.
           The knowledge base is classified by <strong className="text-black">jurisdiction</strong>{" "}
           (UK, EU, Spain, …), so the assistant searches only within the regulations of the selected
           country: codes from different countries are never mixed.
         </p>
-        <p className="text-sm md:text-base text-black/70 leading-relaxed">
+        <p className="text-base md:text-lg text-black/70 leading-relaxed">
           Each quote is verified against the loaded PDFs before it is shown. If the code does not
           cover the question, the assistant tells you so — it does not invent an answer.
         </p>
@@ -265,41 +265,19 @@ const BuildingIntelligenceAssistant: React.FC = () => {
 
       {/* ============ ACTUALIZACIÓN + RAZONAMIENTO + FUTURO ============ */}
       <div className="max-w-4xl mb-12">
-        <p className="text-sm md:text-base text-black/70 leading-relaxed mb-4">
+        <p className="text-base md:text-lg text-black/70 leading-relaxed mb-4">
           More countries and national codes are added continuously. Use the{" "}
           <strong className="text-black">Regulations</strong> selector below the chat title to pick
           the jurisdiction the answer should come from, or leave it on{" "}
           <strong className="text-black">Auto</strong> and the assistant will detect it from your
           question.
         </p>
-        <p className="text-sm md:text-base text-black/70 leading-relaxed">
+        <p className="text-base md:text-lg text-black/70 leading-relaxed">
           The goal is not only to provide answers, but to explain the reasoning behind them. Future
           versions will expose the underlying sources — building regulations, planning guidance,
           approved documents and technical standards — so you can see the basis of every
           recommendation and identify areas that require professional judgement.
         </p>
-      </div>
-
-      {/* ============ PREGUNTAS TÍPICAS ============ */}
-      <div className="max-w-4xl mb-12">
-        <p className="text-black font-medium mb-4 text-sm">Typical questions may include:</p>
-        <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2 text-sm text-black/70 leading-relaxed">
-          {[
-            "Can I build a 3 metre rear extension?",
-            "Do I need planning permission?",
-            "What insulation thickness should I use?",
-            "Should I install an air source heat pump?",
-            "What fire separation is required?",
-            "Can I convert my loft?",
-            "What ventilation strategy is most appropriate?",
-            "Which construction system is best for my project?",
-          ].map((q) => (
-            <li key={q} className="flex items-start gap-2">
-              <span className="text-red-600 leading-none mt-1">·</span>
-              <span>{q}</span>
-            </li>
-          ))}
-        </ul>
       </div>
 
       {/* ============ CHAT BOX ============ */}
@@ -493,10 +471,10 @@ const BuildingIntelligenceAssistant: React.FC = () => {
         <p className="text-[10px] uppercase tracking-[0.3em] text-black/50 mb-3">
           Tools
         </p>
-        <h3 className="text-xl md:text-2xl font-light leading-tight mb-4">
+        <h3 className="text-2xl md:text-3xl font-light leading-tight mb-5">
           Tools to plan and study your own energy systems
         </h3>
-        <p className="text-sm md:text-base text-black/70 leading-relaxed mb-6">
+        <p className="text-base md:text-lg text-black/70 leading-relaxed mb-6">
           Interactive calculators and technical guides to help you size and understand your own
           energy systems — solar PV, battery storage, wind and home energy management — before
           committing to a design or a purchase. Run the numbers, check the options, and gather
