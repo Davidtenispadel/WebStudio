@@ -716,6 +716,7 @@ const SectionView: React.FC<SectionViewProps> = ({
           </div>
         </div>
 
+        {/* Descripción de cabecera — excluimos Building Intelligence para no duplicar */}
         {displayedCategory.description &&
           !isHomeSection &&
           !isDesignSection &&
@@ -723,7 +724,8 @@ const SectionView: React.FC<SectionViewProps> = ({
           !isProjectSupportSection &&
           !isStructureSection &&
           !isBehindDBSection &&
-          !isArchitectureSection && (
+          !isArchitectureSection &&
+          !isBuildingIntelligence && (
             <div
               className={`transition-all ease-out overflow-hidden flex-1 ${
                 stage === "gallery"
@@ -1148,61 +1150,18 @@ const SectionView: React.FC<SectionViewProps> = ({
                 showGalleryItems ? "opacity-100" : "opacity-0"
               }`}
             >
-              {/* SECCIÓN Building Intelligence */}
+              {/* =====================================================
+                  SECCIÓN BUILDING INTELLIGENCE
+                  La descripción completa (intro, fiabilidad, futuro,
+                  preguntas típicas) ya está dentro del componente
+                  BuildingIntelligenceAssistant. Aquí NO duplicamos
+                  displayedCategory.description.
+                 ===================================================== */}
               {isBuildingIntelligence && (
                 <div className="mb-12">
-                  {(() => {
-                    const descHtml = displayedCategory.description || "";
-
-                    const parts = descHtml
-                      .split(/(<\/p>)/i)
-                      .filter(Boolean);
-                    const paragraphs: string[] = [];
-                    let buffer = "";
-                    for (const part of parts) {
-                      buffer += part;
-                      if (part.toLowerCase() === "</p>") {
-                        paragraphs.push(buffer);
-                        buffer = "";
-                      }
-                    }
-                    if (buffer.trim()) paragraphs.push(buffer);
-
-                    if (paragraphs.length >= 2) {
-                      const firstTwo = paragraphs.slice(0, 2).join("");
-                      const rest = paragraphs.slice(2).join("");
-
-                      return (
-                        <>
-                          <div
-                            className="text-black font-normal text-lg md:text-xl leading-tight px-4 sm:px-10 mb-8"
-                            dangerouslySetInnerHTML={{ __html: firstTwo }}
-                          />
-                          <div className="px-4 sm:px-10 mb-12">
-                            <BuildingIntelligenceAssistant />
-                          </div>
-                          {rest && (
-                            <div
-                              className="text-black font-normal text-lg md:text-xl leading-tight px-4 sm:px-10 mb-8"
-                              dangerouslySetInnerHTML={{ __html: rest }}
-                            />
-                          )}
-                        </>
-                      );
-                    }
-
-                    return (
-                      <>
-                        <div className="px-4 sm:px-10 mb-12">
-                          <BuildingIntelligenceAssistant />
-                        </div>
-                        <div
-                          className="text-black font-normal text-lg md:text-xl leading-tight px-4 sm:px-10 mb-8"
-                          dangerouslySetInnerHTML={{ __html: descHtml }}
-                        />
-                      </>
-                    );
-                  })()}
+                  <div className="px-4 sm:px-10 mb-12">
+                    <BuildingIntelligenceAssistant />
+                  </div>
 
                   <div className="px-4 sm:px-10">
                     {(techHistory.length > 0 || activeArticle) && (
