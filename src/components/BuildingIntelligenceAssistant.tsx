@@ -37,7 +37,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
-    console.log("%c[BI Chat] v12 — descripción fuera del box, label Regulations", "color:#e11d48;font-weight:bold;font-size:12px");
+    console.log("%c[BI Chat] v13 — secciones reordenadas", "color:#e11d48;font-weight:bold;font-size:12px");
   }, []);
 
   const findScrollableAncestor = (el: HTMLElement | null): HTMLElement | null => {
@@ -218,53 +218,101 @@ const BuildingIntelligenceAssistant: React.FC = () => {
 
   const jurisdictions: Jurisdiction[] = ["auto", "uk", "es"];
 
-  // Solo mostramos los últimos N mensajes (el historial completo se sigue enviando al servidor)
   const visibleHistory = history.slice(-MAX_VISIBLE_MESSAGES);
   const firstVisibleIndex = Math.max(0, history.length - visibleHistory.length);
 
   return (
     <div className="w-full">
-      {/* ====== Explicación FUERA del box ====== */}
-      <div className="max-w-3xl mb-8">
-        <p className="text-[10px] uppercase tracking-[0.3em] text-black/50 mb-2">
+      {/* ============ BLOQUE INTRO ============ */}
+      <div className="max-w-4xl mb-12">
+        <p className="text-[10px] uppercase tracking-[0.3em] text-black/50 mb-3">
           Building Intelligence
         </p>
-        <h2 className="text-2xl md:text-3xl font-light mb-4 leading-tight">
-          An AI assistant that answers from the actual building regulations
+        <h2 className="text-2xl md:text-3xl font-light leading-tight mb-5">
+          An AI-powered assistant for homeowners, developers, architects and construction professionals
         </h2>
-        <p className="text-sm md:text-base text-black/70 leading-relaxed mb-5">
-          Ask a question about building regulations and get the correct answer — with the exact
-          document, page and quote. Designed for{" "}
-          <strong className="text-black">homeowners, architects, building technicians and developers</strong>,
-          it covers extensions, new builds, accessibility, fire safety, energy efficiency and more,
-          straight from the official codes.
+        <p className="text-base md:text-lg text-black/70 leading-relaxed">
+          Ask questions about house extensions, loft conversions, new-build homes, planning
+          permission, permitted development rights, fire safety, drainage, ventilation, structural
+          design, energy systems, materials, sustainability and construction technology.
         </p>
+      </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-sm text-black/70 leading-relaxed">
-          <div className="border-l-2 border-red-600 pl-4">
-            <p className="text-black font-medium mb-1">Why it is reliable</p>
-            <p>
-              The knowledge base is classified by <strong className="text-black">jurisdiction</strong> (UK,
-              EU, Spain, …). The assistant searches only within the regulations of the selected
-              country, so codes from different countries are never mixed. Every answer quotes the
-              exact article and verifies the quote against the loaded PDFs — if the code does not
-              cover the question, the assistant says so instead of inventing an answer.
-            </p>
-          </div>
-          <div className="border-l-2 border-black/20 pl-4">
-            <p className="text-black font-medium mb-1">Regulations, continuously updated</p>
-            <p>
-              More countries and national codes are added continuously to the knowledge base. Use
-              the <strong className="text-black">Regulations</strong> selector below the chat title
-              to choose the jurisdiction the answer should come from, or leave it on{" "}
-              <strong className="text-black">Auto</strong> and the assistant will detect it from your
-              question.
-            </p>
-          </div>
+      {/* ============ SECCIÓN NORMATIVA ============ */}
+      <div className="max-w-4xl mb-12 pt-8 border-t border-black/10">
+        <h3 className="text-xl md:text-2xl font-light leading-tight mb-4">
+          An AI assistant that answers from the actual building regulations
+        </h3>
+        <p className="text-sm md:text-base text-black/70 leading-relaxed">
+          Ask a question about building regulations and get the correct answer — with the exact
+          document, page and quote. Designed for homeowners, architects, building technicians and
+          developers, it covers extensions, new builds, accessibility, fire safety, energy
+          efficiency and more, straight from the official codes.
+        </p>
+      </div>
+
+      {/* ============ DOS COLUMNAS: FIABILIDAD / ACTUALIZACIÓN ============ */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 max-w-4xl mb-12">
+        <div className="border-l-2 border-red-600 pl-4">
+          <p className="text-black font-medium mb-2 text-sm">Why it is reliable</p>
+          <p className="text-sm text-black/70 leading-relaxed">
+            The knowledge base is classified by <strong className="text-black">jurisdiction</strong>{" "}
+            (UK, EU, Spain, …). The assistant searches only within the regulations of the selected
+            country, so codes from different countries are never mixed. Every answer quotes the
+            exact article and verifies the quote against the loaded PDFs — if the code does not
+            cover the question, the assistant says so instead of inventing an answer.
+          </p>
+        </div>
+
+        <div className="border-l-2 border-black/20 pl-4">
+          <p className="text-black font-medium mb-2 text-sm">Regulations, continuously updated</p>
+          <p className="text-sm text-black/70 leading-relaxed">
+            More countries and national codes are added continuously to the knowledge base. Use
+            the <strong className="text-black">Regulations</strong> selector below the chat title
+            to choose the jurisdiction the answer should come from, or leave it on{" "}
+            <strong className="text-black">Auto</strong>.
+          </p>
         </div>
       </div>
 
-      {/* ====== Chat box ====== */}
+      {/* ============ FUTURO / RAZONAMIENTO ============ */}
+      <div className="max-w-4xl mb-12">
+        <p className="text-sm md:text-base text-black/70 leading-relaxed mb-4">
+          The goal is not only to provide answers, but to explain the reasoning behind them. The
+          system is being developed to analyse technical guidance, regulations, standards and
+          building knowledge while identifying the sources used to support every response.
+        </p>
+        <p className="text-sm md:text-base text-black/70 leading-relaxed">
+          Future versions of the assistant will provide references to building regulations,
+          planning guidance, approved documents, technical standards and source documentation,
+          enabling users to understand the basis of every recommendation and identify potential
+          risks, uncertainties and areas requiring professional judgement.
+        </p>
+      </div>
+
+      {/* ============ PREGUNTAS TÍPICAS ============ */}
+      <div className="max-w-4xl mb-12">
+        <p className="text-black font-medium mb-4 text-sm">Typical questions may include:</p>
+        <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2 text-sm text-black/70 leading-relaxed">
+          {[
+            "Can I build a 3 metre rear extension?",
+            "Do I need planning permission?",
+            "What insulation thickness should I use?",
+            "Should I install an air source heat pump?",
+            "What fire separation is required?",
+            "Can I convert my loft?",
+            "What ventilation strategy is most appropriate?",
+            "Which construction system is best for my project?",
+          ].map((q) => (
+            <li key={q} className="flex items-start gap-2">
+              <span className="text-red-600 leading-none mt-1">·</span>
+              <span>{q}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* ============ CHAT BOX ============ */}
       <div
         ref={rootRef}
         className="bg-white text-black rounded-2xl p-3 shadow-2xl border border-black/10 flex flex-col"
@@ -352,7 +400,6 @@ const BuildingIntelligenceAssistant: React.FC = () => {
               );
             }
 
-            // Report: colapsado por defecto
             const isExpanded = expandedReports.has(realIndex);
             const scenarios = msg.data?.scenarios || [];
 
