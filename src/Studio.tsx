@@ -115,6 +115,20 @@ const Studio: React.FC = () => {
 
   const isDarkBackground = activeCategory?.name === StudioSection.ENQUIRY || isHome;
 
+  // Bloque de texto reutilizable (4 copias para el marquee sin huecos)
+  const marqueeCopy = (key: number) => (
+    <span
+      key={key}
+      aria-hidden={key > 0 ? true : undefined}
+      className="shrink-0 whitespace-nowrap pr-24 text-3xl sm:text-4xl md:text-6xl lg:text-7xl xl:text-8xl tracking-[0.02em] md:tracking-[0.05em] font-light text-white leading-none"
+    >
+      DB
+      <span className="text-[0.5em] font-thin">+</span>{' '}
+      Architecture <span className="opacity-60">·</span> Planning{' '}
+      <span className="opacity-60">·</span> Design
+    </span>
+  );
+
   return (
     <div
       className={`min-h-screen w-full transition-colors duration-700 
@@ -127,28 +141,23 @@ const Studio: React.FC = () => {
         }
         text-black relative z-0`}
     >
-      {/* Animación: entra por la izquierda → centro (pausa) → sale por la derecha → reinicio off-screen */}
+      {/* Marquee: siempre en pantalla, movimiento constante hacia la derecha, lento */}
       <style>{`
-        @keyframes heroFlow {
-          0%   { transform: translateX(-130vw); }
-          40%  { transform: translateX(0); }
-          45%  { transform: translateX(0); }
-          85%  { transform: translateX(130vw); }
-          100% { transform: translateX(130vw); }
+        @keyframes heroMarquee {
+          0%   { transform: translateX(-25%); }
+          100% { transform: translateX(0%); }
         }
-        .hero-sway {
-          animation: heroFlow 14s ease-in-out infinite;
-          animation-delay: 0.8s;
+        .hero-marquee {
+          animation: heroMarquee 45s linear infinite;
           will-change: transform;
         }
         @media (max-width: 767px) {
-          .hero-sway {
-            animation: heroFlow 10s ease-in-out infinite;
-            animation-delay: 0.8s;
+          .hero-marquee {
+            animation-duration: 35s;
           }
         }
         @media (prefers-reduced-motion: reduce) {
-          .hero-sway { animation: none; }
+          .hero-marquee { animation: none; transform: translateX(0); }
         }
       `}</style>
 
@@ -156,19 +165,14 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-neutral-900">
-          {/* HERO TITLE — más grande, entra por la izquierda, sale por la derecha */}
-          <div className="flex absolute inset-0 items-start md:items-center justify-center pointer-events-none select-none z-10 px-3 md:px-0 pt-40 md:pt-0">
-            <div className="hero-sway">
-              <span
-                className={`block text-left text-2xl sm:text-3xl md:text-5xl lg:text-6xl xl:text-7xl tracking-[0.02em] md:tracking-[0.06em] font-light text-white leading-none whitespace-nowrap transition-opacity duration-1000 ${
-                  heroVisible ? 'opacity-100' : 'opacity-0'
-                }`}
-              >
-                DB
-                <sup className="text-[0.55em] font-thin">+</sup>{' '}
-                Architecture <span className="opacity-60">·</span> Planning{' '}
-                <span className="opacity-60">·</span> Design
-              </span>
+          {/* HERO TITLE — marquee permanente, lento, hacia la derecha */}
+          <div className="absolute inset-0 flex items-start md:items-center overflow-hidden pointer-events-none select-none z-10 pt-40 md:pt-0">
+            <div
+              className={`hero-marquee flex whitespace-nowrap transition-opacity duration-1000 ${
+                heroVisible ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              {[0, 1, 2, 3].map((i) => marqueeCopy(i))}
             </div>
           </div>
 
