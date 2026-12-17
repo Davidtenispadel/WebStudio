@@ -25,31 +25,16 @@ const Studio: React.FC = () => {
   const [isTyping, setIsTyping] = useState(false);
 
   // ==== INTRO ANIMATION DEL HERO ====
-  const [heroShowDB, setHeroShowDB] = useState(false);
-  const [heroShowPlus, setHeroShowPlus] = useState(false);
-  const [heroShowName, setHeroShowName] = useState(false);
+  const [heroVisible, setHeroVisible] = useState(false);
 
   useEffect(() => {
     if (!isHome) {
-      setHeroShowDB(false);
-      setHeroShowPlus(false);
-      setHeroShowName(false);
+      setHeroVisible(false);
       return;
     }
-
-    setHeroShowDB(false);
-    setHeroShowPlus(false);
-    setHeroShowName(false);
-
-    const t1 = setTimeout(() => setHeroShowDB(true), 100);
-    const t2 = setTimeout(() => setHeroShowPlus(true), 350);
-    const t3 = setTimeout(() => setHeroShowName(true), 550);
-
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-    };
+    setHeroVisible(false);
+    const t = setTimeout(() => setHeroVisible(true), 100);
+    return () => clearTimeout(t);
   }, [isHome]);
 
   const activeCategory: CategoryGroup | null = React.useMemo(() => {
@@ -132,7 +117,7 @@ const Studio: React.FC = () => {
 
   return (
     <div
-      className={`min-h-screen w-screen transition-colors duration-700 
+      className={`min-h-screen w-full transition-colors duration-700 
         ${
           activeCategory?.name === StudioSection.ENQUIRY
             ? 'bg-black'
@@ -140,56 +125,49 @@ const Studio: React.FC = () => {
               ? 'bg-white'
               : 'bg-white'
         }
-        text-black overflow-hidden relative z-0`}
+        text-black relative z-0`}
     >
+      {/* Animación: sway lento izquierda-derecha del título */}
+      <style>{`
+        @keyframes heroSway {
+          0%   { transform: translateX(-28px); }
+          100% { transform: translateX(28px); }
+        }
+        @keyframes heroSwayMobile {
+          0%   { transform: translateX(-16px); }
+          100% { transform: translateX(16px); }
+        }
+        .hero-sway {
+          animation: heroSway 14s ease-in-out infinite alternate;
+          will-change: transform;
+        }
+        @media (max-width: 767px) {
+          .hero-sway {
+            animation: heroSwayMobile 12s ease-in-out infinite alternate;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .hero-sway { animation: none; }
+        }
+      `}</style>
+
       <h1 className="sr-only">DB+ Architecture | Expert Design, BIM & Planning Services</h1>
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-neutral-900">
-          {/* HERO TITLE — una sola línea en móvil, un poco más grande y más abajo */}
+          {/* HERO TITLE — mismo tamaño para DB y texto, + más pequeño, sway lento */}
           <div className="flex absolute inset-0 items-start md:items-center justify-center pointer-events-none select-none z-10 px-3 md:px-0 pt-40 md:pt-0">
-            <div className="flex flex-row items-baseline md:items-center gap-1.5 md:gap-10 lg:gap-16 max-w-full">
-              <div className="flex items-center gap-0.5 md:gap-3 shrink-0">
-                <h2
-                  className={`font-light tracking-tighter text-white transition-all text-2xl sm:text-3xl md:text-[6rem] ${
-                    heroShowDB
-                      ? 'opacity-100 translate-y-0'
-                      : 'opacity-0 translate-y-20'
-                  }`}
-                  style={{
-                    lineHeight: 0.85,
-                    transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
-                    transitionDuration: '1000ms',
-                  }}
-                >
-                  DB
-                </h2>
-
-                <span
-                  className={`text-base sm:text-xl md:text-7xl lg:text-8xl font-thin text-white transition-all ${
-                    heroShowPlus
-                      ? 'opacity-100 scale-100 rotate-0'
-                      : 'opacity-0 scale-0 rotate-45'
-                  }`}
-                  style={{ transitionDuration: '700ms' }}
-                >
-                  +
-                </span>
-              </div>
-
-              <div
-                className="transition-all ease-out overflow-hidden max-w-full"
-                style={{
-                  transitionDuration: '700ms',
-                  transform: heroShowName ? 'translateX(0)' : 'translateX(-48px)',
-                  opacity: heroShowName ? 1 : 0,
-                }}
+            <div className="hero-sway max-w-full">
+              <span
+                className={`block text-left text-lg sm:text-xl md:text-3xl lg:text-4xl xl:text-5xl tracking-[0.03em] md:tracking-[0.15em] font-light text-white leading-none whitespace-nowrap transition-opacity duration-1000 ${
+                  heroVisible ? 'opacity-100' : 'opacity-0'
+                }`}
               >
-                <span className="block text-left text-lg sm:text-xl md:text-3xl lg:text-4xl xl:text-5xl tracking-[0.03em] md:tracking-[0.15em] font-light text-white leading-none whitespace-nowrap">
-                  Architecture <span className="opacity-60">·</span> Planning{' '}
-                  <span className="opacity-60">·</span> Design
-                </span>
-              </div>
+                DB
+                <sup className="text-[0.55em] font-thin">+</sup>{' '}
+                Architecture <span className="opacity-60">·</span> Planning{' '}
+                <span className="opacity-60">·</span> Design
+              </span>
             </div>
           </div>
 
