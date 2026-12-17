@@ -5,7 +5,7 @@ const API_ENDPOINT = "/api/building-intelligence";
 type ChatMessage = { role: "user" | "assistant"; text?: string; data?: any; type?: "chat" | "report"; };
 type Jurisdiction = "auto" | "uk" | "es" | "sco" | "wal" | "nir";
 
-const MAX_VISIBLE_MESSAGES = 5;
+const MAX_VISIBLE_MESSAGES = 4;
 
 const clampStyle = (lines: number): React.CSSProperties => ({
   display: "-webkit-box",
@@ -37,7 +37,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
-    console.log("%c[BI Chat] v9 compacto — última 5 mensajes + report colapsado", "color:#e11d48;font-weight:bold;font-size:12px");
+    console.log("%c[BI Chat] v10 compacto — 280px, 4 mensajes, clamps 1/2", "color:#e11d48;font-weight:bold;font-size:12px");
   }, []);
 
   const findScrollableAncestor = (el: HTMLElement | null): HTMLElement | null => {
@@ -227,20 +227,20 @@ const BuildingIntelligenceAssistant: React.FC = () => {
       ref={rootRef}
       className="bg-white text-black rounded-2xl p-3 shadow-2xl border border-black/10 flex flex-col"
       style={{
-        height: 320,
-        maxHeight: 320,
+        height: 280,
+        maxHeight: 280,
         overflow: "hidden",
         overflowAnchor: "none",
         overscrollBehavior: "contain",
       }}
     >
-      <div className="mb-2" style={{ flexShrink: 0 }}>
+      <div className="mb-1.5" style={{ flexShrink: 0 }}>
         <h2 className="text-base font-light mb-0.5">DB+ Analyst Chat</h2>
         <p className="text-black/60 text-[10px]">Ask quick questions. Generate a formal report at the end.</p>
       </div>
 
       {/* Selector de jurisdicción */}
-      <div className="mb-2 flex items-center gap-1.5 flex-wrap" style={{ flexShrink: 0 }}>
+      <div className="mb-1.5 flex items-center gap-1.5 flex-wrap" style={{ flexShrink: 0 }}>
         <span className="text-[8px] uppercase tracking-[0.15em] text-black/50">Normativa</span>
         <div className="flex gap-1">
           {jurisdictions.map((j) => (
@@ -272,7 +272,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
       {/* Lista de mensajes */}
       <div
         ref={messagesContainerRef}
-        className="pr-2 space-y-1.5 custom-scroll mb-2"
+        className="pr-2 space-y-1 custom-scroll mb-1.5"
         style={{
           flex: 1,
           minHeight: 0,
@@ -288,7 +288,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
               <div key={realIndex} className="flex justify-end">
                 <div
                   className="bg-red-600 text-white px-2.5 py-1 rounded-xl rounded-br-none max-w-[85%] font-medium text-[10px]"
-                  style={clampStyle(2)}
+                  style={clampStyle(1)}
                   title={msg.text}
                 >
                   {msg.text}
@@ -302,7 +302,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
               <div key={realIndex} className="flex justify-start">
                 <div
                   className="bg-black/5 border border-black/10 rounded-xl rounded-bl-none p-2 max-w-[90%] text-black/90 leading-snug text-[10px]"
-                  style={clampStyle(3)}
+                  style={clampStyle(2)}
                   title={msg.text}
                 >
                   {msg.text}
@@ -366,12 +366,12 @@ const BuildingIntelligenceAssistant: React.FC = () => {
       </div>
 
       {error && (
-        <div className="mb-2 p-1.5 bg-red-500/10 text-red-700 text-[9px] rounded-md text-center" style={{ flexShrink: 0 }}>
+        <div className="mb-1.5 p-1.5 bg-red-500/10 text-red-700 text-[9px] rounded-md text-center" style={{ flexShrink: 0 }}>
           {error}
         </div>
       )}
 
-      <div className="pt-2 border-t border-black/10 flex flex-col gap-1.5" style={{ flexShrink: 0 }}>
+      <div className="pt-1.5 border-t border-black/10 flex flex-col gap-1.5" style={{ flexShrink: 0 }}>
         <div className="flex gap-1.5">
           <input
             type="text"
