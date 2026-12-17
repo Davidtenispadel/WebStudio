@@ -40,7 +40,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
-    console.log("%c[BI Chat] v15 — chat + tools section", "color:#e11d48;font-weight:bold;font-size:12px");
+    console.log("%c[BI Chat] v16 — textos consolidados", "color:#e11d48;font-weight:bold;font-size:12px");
   }, []);
 
   const findScrollableAncestor = (el: HTMLElement | null): HTMLElement | null => {
@@ -231,70 +231,52 @@ const BuildingIntelligenceAssistant: React.FC = () => {
 
   return (
     <div className="w-full">
-      {/* ============ BLOQUE INTRO ============ */}
+      {/* ============ BLOQUE INTRO (qué hace y para quién) ============ */}
       <div className="max-w-4xl mb-12">
         <p className="text-[10px] uppercase tracking-[0.3em] text-black/50 mb-3">
           Building Intelligence
         </p>
         <h2 className="text-2xl md:text-3xl font-light leading-tight mb-5">
-          An AI-powered assistant for homeowners, developers, architects and construction professionals
+          An AI assistant for homeowners, architects and construction professionals
         </h2>
         <p className="text-base md:text-lg text-black/70 leading-relaxed">
-          Ask questions about house extensions, loft conversions, new-build homes, planning
-          permission, permitted development rights, fire safety, drainage, ventilation, structural
-          design, energy systems, materials, sustainability and construction technology.
+          Ask questions about house extensions, loft conversions, new-build homes, planning permission,
+          permitted development rights, fire safety, drainage, ventilation, structural design, energy
+          systems, materials, sustainability and construction technology.
         </p>
       </div>
 
-      {/* ============ SECCIÓN NORMATIVA ============ */}
+      {/* ============ FIABILIDAD (qué hace exactamente + jurisdicción + verificación) ============ */}
       <div className="max-w-4xl mb-12 pt-8 border-t border-black/10">
         <h3 className="text-xl md:text-2xl font-light leading-tight mb-4">
           An AI assistant that answers from the actual building regulations
         </h3>
+        <p className="text-sm md:text-base text-black/70 leading-relaxed mb-4">
+          Every answer is quoted from the official code — with the exact document, page and article.
+          The knowledge base is classified by <strong className="text-black">jurisdiction</strong>{" "}
+          (UK, EU, Spain, …), so the assistant searches only within the regulations of the selected
+          country: codes from different countries are never mixed.
+        </p>
         <p className="text-sm md:text-base text-black/70 leading-relaxed">
-          Ask a question about building regulations and get the correct answer — with the exact
-          document, page and quote. Designed for homeowners, architects, building technicians and
-          developers, it covers extensions, new builds, accessibility, fire safety, energy
-          efficiency and more, straight from the official codes.
+          Each quote is verified against the loaded PDFs before it is shown. If the code does not
+          cover the question, the assistant tells you so — it does not invent an answer.
         </p>
       </div>
 
-      {/* ============ DOS COLUMNAS: FIABILIDAD / ACTUALIZACIÓN ============ */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 max-w-4xl mb-12">
-        <div className="border-l-2 border-red-600 pl-4">
-          <p className="text-black font-medium mb-2 text-sm">Why it is reliable</p>
-          <p className="text-sm text-black/70 leading-relaxed">
-            The knowledge base is classified by <strong className="text-black">jurisdiction</strong>{" "}
-            (UK, EU, Spain, …). The assistant searches only within the regulations of the selected
-            country, so codes from different countries are never mixed. Every answer quotes the
-            exact article and verifies the quote against the loaded PDFs — if the code does not
-            cover the question, the assistant says so instead of inventing an answer.
-          </p>
-        </div>
-
-        <div className="border-l-2 border-black/20 pl-4">
-          <p className="text-black font-medium mb-2 text-sm">Regulations, continuously updated</p>
-          <p className="text-sm text-black/70 leading-relaxed">
-            More countries and national codes are added continuously to the knowledge base. Use
-            the <strong className="text-black">Regulations</strong> selector below the chat title
-            to choose the jurisdiction the answer should come from, or leave it on{" "}
-            <strong className="text-black">Auto</strong>.
-          </p>
-        </div>
-      </div>
-
-      {/* ============ FUTURO / RAZONAMIENTO ============ */}
+      {/* ============ ACTUALIZACIÓN + RAZONAMIENTO + FUTURO ============ */}
       <div className="max-w-4xl mb-12">
         <p className="text-sm md:text-base text-black/70 leading-relaxed mb-4">
-          The goal is not only to provide answers, but to explain the reasoning behind them. The
-          system is being developed to analyse technical guidance, regulations, standards and
-          building knowledge while identifying the sources used to support every response.
+          More countries and national codes are added continuously. Use the{" "}
+          <strong className="text-black">Regulations</strong> selector below the chat title to pick
+          the jurisdiction the answer should come from, or leave it on{" "}
+          <strong className="text-black">Auto</strong> and the assistant will detect it from your
+          question.
         </p>
         <p className="text-sm md:text-base text-black/70 leading-relaxed">
-          Future versions of the assistant will provide references to building regulations,
-          planning guidance, approved documents, technical standards and source documentation,
-          enabling users to understand the basis of every recommendation and identify potential
-          risks, uncertainties and areas requiring professional judgement.
+          The goal is not only to provide answers, but to explain the reasoning behind them. Future
+          versions will expose the underlying sources — building regulations, planning guidance,
+          approved documents and technical standards — so you can see the basis of every
+          recommendation and identify areas that require professional judgement.
         </p>
       </div>
 
