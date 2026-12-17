@@ -5,6 +5,16 @@ const API_ENDPOINT = "/api/building-intelligence";
 type ChatMessage = { role: "user" | "assistant"; text?: string; data?: any; type?: "chat" | "report"; };
 type Jurisdiction = "auto" | "uk" | "es" | "sco" | "wal" | "nir";
 
+const MAX_VISIBLE_MESSAGES = 5;
+
+const clampStyle = (lines: number): React.CSSProperties => ({
+  display: "-webkit-box",
+  WebkitLineClamp: lines,
+  WebkitBoxOrient: "vertical",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+});
+
 const BuildingIntelligenceAssistant: React.FC = () => {
   const [question, setQuestion] = useState("");
   const [history, setHistory] = useState<ChatMessage[]>([]);
@@ -12,6 +22,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   const [loadingStage, setLoadingStage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [jurisdiction, setJurisdiction] = useState<Jurisdiction>("auto");
+  const [expandedReports, setExpandedReports] = useState<Set<number>>(new Set());
 
   const rootRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -26,7 +37,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
-    console.log("%c[BI Chat] v8 compacto (400px)", "color:#e11d48;font-weight:bold;font-size:12px");
+    console.log("%c[BI Chat] v9 compacto — última 5 mensajes + report colapsado", "color:#e11d48;font-weight:bold;font-size:12px");
   }, []);
 
   const findScrollableAncestor = (el: HTMLElement | null): HTMLElement | null => {
@@ -53,7 +64,6 @@ const BuildingIntelligenceAssistant: React.FC = () => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
-
     const ancestor = findScrollableAncestor(rootRef.current);
     if (!ancestor) return;
 
@@ -101,6 +111,15 @@ const BuildingIntelligenceAssistant: React.FC = () => {
     const c = messagesContainerRef.current;
     if (c) c.scrollTop = c.scrollHeight;
   }, [history, loading]);
+
+  const toggleReport = (idx: number) => {
+    setExpandedReports((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  };
 
   const pollResult = async (jobId: string, isReport: boolean) => {
     try {
@@ -199,33 +218,37 @@ const BuildingIntelligenceAssistant: React.FC = () => {
 
   const jurisdictions: Jurisdiction[] = ["auto", "uk", "es"];
 
+  // Solo mostramos los últimos N mensajes (el historial completo se sigue enviando al servidor)
+  const visibleHistory = history.slice(-MAX_VISIBLE_MESSAGES);
+  const firstVisibleIndex = Math.max(0, history.length - visibleHistory.length);
+
   return (
     <div
       ref={rootRef}
-      className="bg-white text-black rounded-2xl p-3 md:p-4 shadow-2xl border border-black/10 flex flex-col"
+      className="bg-white text-black rounded-2xl p-3 shadow-2xl border border-black/10 flex flex-col"
       style={{
-        height: 400,
-        maxHeight: 400,
+        height: 320,
+        maxHeight: 320,
         overflow: "hidden",
         overflowAnchor: "none",
         overscrollBehavior: "contain",
       }}
     >
       <div className="mb-2" style={{ flexShrink: 0 }}>
-        <h2 className="text-lg md:text-xl font-light mb-0.5">DB+ Analyst Chat</h2>
-        <p className="text-black/60 text-[11px]">Discuss your requirements quickly. Generate a formal report at the end.</p>
+        <h2 className="text-base font-light mb-0.5">DB+ Analyst Chat</h2>
+        <p className="text-black/60 text-[10px]">Ask quick questions. Generate a formal report at the end.</p>
       </div>
 
-      {/* Jurisdiction selector */}
+      {/* Selector de jurisdicción */}
       <div className="mb-2 flex items-center gap-1.5 flex-wrap" style={{ flexShrink: 0 }}>
-        <span className="text-[9px] uppercase tracking-[0.15em] text-black/50">Normativa</span>
+        <span className="text-[8px] uppercase tracking-[0.15em] text-black/50">Normativa</span>
         <div className="flex gap-1">
           {jurisdictions.map((j) => (
             <button
               key={j}
               type="button"
               onClick={() => setJurisdiction(j)}
-              className={`px-2 py-0.5 text-[10px] rounded-full transition-all ${
+              className={`px-2 py-0.5 text-[9px] rounded-full transition-all ${
                 jurisdiction === j
                   ? "bg-red-600 text-white"
                   : "bg-black/5 text-black/70 hover:bg-black/10"
@@ -235,11 +258,11 @@ const BuildingIntelligenceAssistant: React.FC = () => {
             </button>
           ))}
         </div>
-        <span className="text-[9px] text-black/40 ml-1">
+        <span className="text-[8px] text-black/40 ml-1 truncate">
           {jurisdiction === "auto"
-            ? "detects from question · UK default"
+            ? "auto · UK default"
             : jurisdiction === "uk"
-              ? "EU + UK (England)"
+              ? "EU + UK"
               : jurisdiction === "es"
                 ? "EU + Spain"
                 : `EU + ${jurisdictionLabel[jurisdiction]}`}
@@ -249,7 +272,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
       {/* Lista de mensajes */}
       <div
         ref={messagesContainerRef}
-        className="pr-2 space-y-2 custom-scroll mb-2"
+        className="pr-2 space-y-1.5 custom-scroll mb-2"
         style={{
           flex: 1,
           minHeight: 0,
@@ -258,55 +281,97 @@ const BuildingIntelligenceAssistant: React.FC = () => {
           overscrollBehavior: "contain",
         }}
       >
-        {history.map((msg, i) => (
-          <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-            {msg.role === "user" ? (
-              <div className="bg-red-600 text-white px-3 py-1.5 rounded-xl rounded-br-none max-w-[80%] font-medium text-[11px]">{msg.text}</div>
-            ) : msg.type === "chat" ? (
-              <div className="bg-black/5 border border-black/10 rounded-xl rounded-bl-none p-2.5 max-w-[85%] text-black/90 leading-relaxed text-[11px]">
-                {msg.text}
-              </div>
-            ) : (
-              <div className="bg-black/5 border border-black/10 rounded-xl rounded-bl-none p-3 w-full max-w-[95%] text-[11px]">
-                <div className="mb-2 pb-2 border-b border-black/10">
-                  <h3 className="text-red-600 font-semibold text-xs mb-1">Comprehensive Report</h3>
-                  <p className="text-black/90 leading-relaxed text-[11px]">{msg.data?.summary}</p>
+        {visibleHistory.map((msg, i) => {
+          const realIndex = firstVisibleIndex + i;
+          if (msg.role === "user") {
+            return (
+              <div key={realIndex} className="flex justify-end">
+                <div
+                  className="bg-red-600 text-white px-2.5 py-1 rounded-xl rounded-br-none max-w-[85%] font-medium text-[10px]"
+                  style={clampStyle(2)}
+                  title={msg.text}
+                >
+                  {msg.text}
                 </div>
-                {msg.data?.scenarios?.map((s: any, idx: number) => (
-                  <div key={idx} className="bg-black/5 rounded-lg p-2 mb-2 border border-black/5">
-                    <h4 className="text-red-600 font-bold text-[11px] mb-0.5">{s.scenario}</h4>
-                    <p className="text-[10px] text-black/60 mb-1">Applies when: {s.applies_when}</p>
-                    <p className="text-black font-medium text-[11px] mb-1">{s.requirement}</p>
-                    <blockquote className="text-[10px] text-black/50 border-l-2 border-red-500 pl-2 italic">"{s.quote}"</blockquote>
-                    {s.jurisdiction && (
-                      <p className="text-[9px] uppercase tracking-wider text-black/40 mt-1">
-                        {s.document} · {s.jurisdiction}
-                      </p>
-                    )}
-                  </div>
-                ))}
               </div>
-            )}
-          </div>
-        ))}
+            );
+          }
+
+          if (msg.type === "chat") {
+            return (
+              <div key={realIndex} className="flex justify-start">
+                <div
+                  className="bg-black/5 border border-black/10 rounded-xl rounded-bl-none p-2 max-w-[90%] text-black/90 leading-snug text-[10px]"
+                  style={clampStyle(3)}
+                  title={msg.text}
+                >
+                  {msg.text}
+                </div>
+              </div>
+            );
+          }
+
+          // Report: colapsado por defecto
+          const isExpanded = expandedReports.has(realIndex);
+          const scenarios = msg.data?.scenarios || [];
+
+          return (
+            <div key={realIndex} className="flex justify-start">
+              <div className="bg-black/5 border border-black/10 rounded-xl rounded-bl-none p-2 w-full max-w-[95%] text-[10px]">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-red-600 font-semibold text-[10px]">Comprehensive Report</h3>
+                  <button
+                    type="button"
+                    onClick={() => toggleReport(realIndex)}
+                    className="text-[9px] px-1.5 py-0.5 rounded bg-black/5 hover:bg-black/10 text-black/70"
+                  >
+                    {isExpanded ? "Hide" : "Show full report"}
+                  </button>
+                </div>
+
+                <p
+                  className="text-black/90 leading-snug text-[10px] mt-1"
+                  style={clampStyle(isExpanded ? 99 : 2)}
+                >
+                  {msg.data?.summary}
+                </p>
+
+                {isExpanded && scenarios.length > 0 && (
+                  <div className="mt-2 space-y-1.5">
+                    {scenarios.map((s: any, idx: number) => (
+                      <div key={idx} className="bg-black/5 rounded-md p-1.5 border border-black/5">
+                        <h4 className="text-red-600 font-bold text-[10px] mb-0.5">{s.scenario}</h4>
+                        <p className="text-[9px] text-black/60 mb-0.5">Applies when: {s.applies_when}</p>
+                        <p className="text-black font-medium text-[10px] mb-0.5">{s.requirement}</p>
+                        <blockquote className="text-[9px] text-black/50 border-l-2 border-red-500 pl-1.5 italic">
+                          "{s.quote}"
+                        </blockquote>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
 
         {loading && (
           <div className="flex justify-start">
-            <div className="bg-black/5 border border-black/10 rounded-xl rounded-bl-none p-2.5 flex items-center gap-2">
-              <div className="w-3.5 h-3.5 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
-              <span className="text-black/70 text-[11px]">{loadingStage}</span>
+            <div className="bg-black/5 border border-black/10 rounded-xl rounded-bl-none p-2 flex items-center gap-2">
+              <div className="w-3 h-3 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+              <span className="text-black/70 text-[10px]">{loadingStage}</span>
             </div>
           </div>
         )}
       </div>
 
       {error && (
-        <div className="mb-2 p-2 bg-red-500/10 text-red-700 text-[10px] rounded-md text-center" style={{ flexShrink: 0 }}>
+        <div className="mb-2 p-1.5 bg-red-500/10 text-red-700 text-[9px] rounded-md text-center" style={{ flexShrink: 0 }}>
           {error}
         </div>
       )}
 
-      <div className="pt-2 border-t border-black/10 flex flex-col gap-2" style={{ flexShrink: 0 }}>
+      <div className="pt-2 border-t border-black/10 flex flex-col gap-1.5" style={{ flexShrink: 0 }}>
         <div className="flex gap-1.5">
           <input
             type="text"
@@ -314,7 +379,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && ask(false)}
             placeholder="Ask a quick question..."
-            className="flex-1 p-2 rounded-lg bg-black/5 border border-black/20 text-black placeholder-black/40 outline-none focus:ring-2 focus:ring-red-500/50 text-[11px]"
+            className="flex-1 p-1.5 rounded-lg bg-black/5 border border-black/20 text-black placeholder-black/40 outline-none focus:ring-2 focus:ring-red-500/50 text-[10px]"
             disabled={loading}
           />
           <button
@@ -322,7 +387,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => ask(false)}
             disabled={loading || !question.trim()}
-            className="px-3 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium disabled:opacity-50 text-[11px]"
+            className="px-3 py-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium disabled:opacity-50 text-[10px]"
           >
             Send
           </button>
@@ -334,7 +399,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => ask(true)}
             disabled={loading}
-            className="w-full py-1.5 bg-black/5 hover:bg-black/10 border border-black/20 rounded-lg transition text-[11px] font-medium flex items-center justify-center gap-1.5"
+            className="w-full py-1 bg-black/5 hover:bg-black/10 border border-black/20 rounded-lg transition text-[10px] font-medium flex items-center justify-center gap-1.5"
           >
             <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
