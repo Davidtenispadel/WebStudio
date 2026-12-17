@@ -114,8 +114,7 @@ const Studio: React.FC = () => {
         }
         text-black relative z-0`}
     >
-      {/* Desktop: latido (fade-in 12s, hold 2s, fade-out 6s, negro 3s → 23s).
-          Móvil: barrido derecha → izquierda, sale y vuelve a entrar por la derecha (12s). */}
+      {/* Desktop: latido 23s. Móvil: barrido 8s lineal derecha → izquierda. */}
       <style>{`
         @keyframes heroBreath {
           0%     { opacity: 0; }
@@ -125,8 +124,8 @@ const Studio: React.FC = () => {
           100%   { opacity: 0; }
         }
         @keyframes heroSweepMobile {
-          0%   { transform: translateX(120vw); }
-          100% { transform: translateX(-120vw); }
+          0%   { transform: translateX(100vw); }
+          100% { transform: translateX(-100vw); }
         }
         .hero-title-anim {
           opacity: 0;
@@ -136,12 +135,9 @@ const Studio: React.FC = () => {
         @media (max-width: 767px) {
           .hero-title-anim {
             opacity: 1;
-            animation: heroSweepMobile 12s ease-in-out infinite;
+            animation: heroSweepMobile 8s linear infinite;
             will-change: transform;
           }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .hero-title-anim { animation: none; opacity: 1; transform: none; }
         }
       `}</style>
 
