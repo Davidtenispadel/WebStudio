@@ -37,7 +37,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
-    console.log("%c[BI Chat] v13 — secciones reordenadas", "color:#e11d48;font-weight:bold;font-size:12px");
+    console.log("%c[BI Chat] v14 — sin duplicados + tipografía unificada", "color:#e11d48;font-weight:bold;font-size:12px");
   }, []);
 
   const findScrollableAncestor = (el: HTMLElement | null): HTMLElement | null => {
