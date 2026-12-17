@@ -24,7 +24,7 @@ const Studio: React.FC = () => {
   const [chatHistory, setChatHistory] = useState<{ role: 'user' | 'assistant'; text: string }[]>([]);
   const [isTyping, setIsTyping] = useState(false);
 
-  // ==== INTRO ANIMATION DEL HERO ====
+  // ==== INTRO HERO ====
   const [heroVisible, setHeroVisible] = useState(false);
 
   useEffect(() => {
@@ -127,23 +127,24 @@ const Studio: React.FC = () => {
         }
         text-black relative z-0`}
     >
-      {/* Animación: sway lento izquierda-derecha del título */}
+      {/* Animación: sale por la derecha y vuelve a entrar por la derecha */}
       <style>{`
-        @keyframes heroSway {
-          0%   { transform: translateX(-28px); }
-          100% { transform: translateX(28px); }
-        }
-        @keyframes heroSwayMobile {
-          0%   { transform: translateX(-16px); }
-          100% { transform: translateX(16px); }
+        @keyframes heroExitRight {
+          0%   { transform: translateX(0); }
+          5%   { transform: translateX(0); }      /* pausa breve en el centro */
+          45%  { transform: translateX(120vw); }  /* sale por la derecha */
+          55%  { transform: translateX(120vw); }  /* off-screen (derecha) */
+          100% { transform: translateX(0); }      /* vuelve a entrar desde la derecha */
         }
         .hero-sway {
-          animation: heroSway 14s ease-in-out infinite alternate;
+          animation: heroExitRight 7s ease-in-out infinite;
+          animation-delay: 0.8s; /* deja que termine el fade-in */
           will-change: transform;
         }
         @media (max-width: 767px) {
           .hero-sway {
-            animation: heroSwayMobile 12s ease-in-out infinite alternate;
+            animation: heroExitRight 5s ease-in-out infinite;
+            animation-delay: 0.8s;
           }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -155,11 +156,11 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-neutral-900">
-          {/* HERO TITLE — mismo tamaño para DB y texto, + más pequeño, sway lento */}
+          {/* HERO TITLE — un poco más grande, sale/entra por la derecha */}
           <div className="flex absolute inset-0 items-start md:items-center justify-center pointer-events-none select-none z-10 px-3 md:px-0 pt-40 md:pt-0">
-            <div className="hero-sway max-w-full">
+            <div className="hero-sway">
               <span
-                className={`block text-left text-lg sm:text-xl md:text-3xl lg:text-4xl xl:text-5xl tracking-[0.03em] md:tracking-[0.15em] font-light text-white leading-none whitespace-nowrap transition-opacity duration-1000 ${
+                className={`block text-left text-xl sm:text-2xl md:text-4xl lg:text-5xl xl:text-6xl tracking-[0.03em] md:tracking-[0.08em] font-light text-white leading-none whitespace-nowrap transition-opacity duration-1000 ${
                   heroVisible ? 'opacity-100' : 'opacity-0'
                 }`}
               >
