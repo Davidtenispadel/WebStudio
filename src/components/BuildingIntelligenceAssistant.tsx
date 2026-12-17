@@ -1,5 +1,4 @@
 import React, { useRef, useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
 
 const API_ENDPOINT = "/api/building-intelligence";
 
@@ -17,8 +16,6 @@ const clampStyle = (lines: number): React.CSSProperties => ({
 });
 
 const BuildingIntelligenceAssistant: React.FC = () => {
-  const navigate = useNavigate();
-
   const [question, setQuestion] = useState("");
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -40,7 +37,7 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
-    console.log("%c[BI Chat] v17 — sin typical questions + tipografía unificada", "color:#e11d48;font-weight:bold;font-size:12px");
+    console.log("%c[BI Chat] v18 — sin accesos duplicados de Tools", "color:#e11d48;font-weight:bold;font-size:12px");
   }, []);
 
   const findScrollableAncestor = (el: HTMLElement | null): HTMLElement | null => {
@@ -224,14 +221,9 @@ const BuildingIntelligenceAssistant: React.FC = () => {
   const visibleHistory = history.slice(-MAX_VISIBLE_MESSAGES);
   const firstVisibleIndex = Math.max(0, history.length - visibleHistory.length);
 
-  const scrollToGuides = () => {
-    const el = document.getElementById("green-energy-guides");
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
   return (
     <div className="w-full">
-      {/* ============ BLOQUE INTRO (referencia tipográfica) ============ */}
+      {/* ============ BLOQUE INTRO ============ */}
       <div className="max-w-4xl mb-12">
         <p className="text-[10px] uppercase tracking-[0.3em] text-black/50 mb-3">
           Building Intelligence
@@ -464,65 +456,6 @@ const BuildingIntelligenceAssistant: React.FC = () => {
             </button>
           )}
         </div>
-      </div>
-
-      {/* ============ HERRAMIENTAS PARA SISTEMAS ENERGÉTICOS ============ */}
-      <div className="max-w-4xl mt-12 pt-8 border-t border-black/10">
-        <p className="text-[10px] uppercase tracking-[0.3em] text-black/50 mb-3">
-          Tools
-        </p>
-        <h3 className="text-2xl md:text-3xl font-light leading-tight mb-5">
-          Tools to plan and study your own energy systems
-        </h3>
-        <p className="text-base md:text-lg text-black/70 leading-relaxed mb-6">
-          Interactive calculators and technical guides to help you size and understand your own
-          energy systems — solar PV, battery storage, wind and home energy management — before
-          committing to a design or a purchase. Run the numbers, check the options, and gather
-          information at your own pace.
-        </p>
-
-        {/* Calculadora principal */}
-        <button
-          type="button"
-          onClick={() => navigate("/solar-calculator")}
-          className="group w-full md:w-auto text-left bg-black/[0.03] hover:bg-black/[0.06] border border-black/10 hover:border-red-600 rounded-xl p-4 md:p-5 transition-all mb-4"
-        >
-          <p className="text-black font-medium text-base mb-1 flex items-center justify-between gap-3">
-            Solar Panel Layout Calculator
-            <span className="text-red-600 text-lg group-hover:translate-x-1 transition-transform">→</span>
-          </p>
-          <p className="text-sm text-black/60 leading-relaxed">
-            Design your solar array, calculate ROI and check how many panels fit on your roof.
-          </p>
-        </button>
-
-        {/* Guías disponibles */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {[
-            { title: "Solar Panels", desc: "Photovoltaic technology guide" },
-            { title: "Batteries", desc: "Energy storage systems" },
-            { title: "Home Energy Management", desc: "Digital Twin, monitoring and intelligent control" },
-            { title: "Wind Turbines", desc: "Wind energy generation" },
-          ].map((g) => (
-            <button
-              key={g.title}
-              type="button"
-              onClick={scrollToGuides}
-              className="group text-left bg-black/[0.03] hover:bg-black/[0.06] border border-black/10 hover:border-red-600 rounded-xl p-3 transition-all"
-            >
-              <p className="text-black font-medium text-sm mb-0.5 flex items-center justify-between gap-2">
-                {g.title}
-                <span className="text-black/30 text-sm group-hover:text-red-600 transition-colors">↓</span>
-              </p>
-              <p className="text-xs text-black/60 leading-relaxed">{g.desc}</p>
-            </button>
-          ))}
-        </div>
-
-        <p className="text-xs text-black/40 leading-relaxed mt-4">
-          The full guides and technical detail are available below in the{" "}
-          <span className="text-black/60">Green Energy</span> section.
-        </p>
       </div>
     </div>
   );
