@@ -15,6 +15,7 @@ import { askStudioAssistant } from './services/geminiService';
 const HERO_VIDEOS = [
   'https://res.cloudinary.com/dwealmbfi/video/upload/v1797526373/Untitled_asset_fado8b.mp4',
   'https://res.cloudinary.com/dwealmbfi/video/upload/v1797590014/stadium_roof_drone_shot_mejorado_wa7jy5.mp4',
+  'https://res.cloudinary.com/dwealmbfi/video/upload/v1797594110/vuelo_con_dron_hacia_el_edificio_mejorado_Victoria_Gate_edypja.mp4',
   'https://res.cloudinary.com/dwealmbfi/video/upload/v1797526368/Output_1_jszjmg.mp4',
 ];
 
@@ -30,7 +31,7 @@ const Studio: React.FC = () => {
   const [chatHistory, setChatHistory] = useState<{ role: 'user' | 'assistant'; text: string }[]>([]);
   const [isTyping, setIsTyping] = useState(false);
 
-  // ==== HERO VIDEOS (encadenados 1 → 3 → 2 → 1 …) ====
+  // ==== HERO VIDEOS (encadenados 1 → 2 → 3 → 4 → 1 …) ====
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
   const [activeVideo, setActiveVideo] = useState(0);
 
@@ -167,7 +168,7 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-black">
-          {/* ===== VÍDEOS DEL HERO (1 → 3 → 2 → 1) ===== */}
+          {/* ===== VÍDEOS DEL HERO (1 → 2 → 3 → 4 → 1) ===== */}
           {HERO_VIDEOS.map((src, i) => (
             <video
               key={src}
