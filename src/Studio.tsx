@@ -14,7 +14,7 @@ import { askStudioAssistant } from './services/geminiService';
 
 const HERO_VIDEOS = [
   'https://res.cloudinary.com/dwealmbfi/video/upload/v1797526373/Untitled_asset_fado8b.mp4',
-  'https://res.cloudinary.com/dwealmbfi/video/upload/v1797590014/stadium_roof_drone_shot_mejorado_wa7jy5.mp4',
+  'https://res.cloudinary.com/dwealmbfi/video/upload/v1797595226/wimbledon_ligero_540p_walqxh.mp4',
   'https://res.cloudinary.com/dwealmbfi/video/upload/v1797594110/vuelo_con_dron_hacia_el_edificio_mejorado_Victoria_Gate_edypja.mp4',
   'https://res.cloudinary.com/dwealmbfi/video/upload/v1797526368/Output_1_jszjmg.mp4',
 ];
