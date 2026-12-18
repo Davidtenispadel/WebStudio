@@ -12,6 +12,12 @@ import { PATH_TO_SECTION, SECTION_TO_PATH } from './routes';
 import { MessageSquare, Send } from 'lucide-react';
 import { askStudioAssistant } from './services/geminiService';
 
+const HERO_VIDEOS = [
+  'https://res.cloudinary.com/dwealmbfi/video/upload/v1797526373/Untitled_asset_fado8b.mp4',
+  'https://res.cloudinary.com/dwealmbfi/video/upload/v1797590014/stadium_roof_drone_shot_mejorado_wa7jy5.mp4',
+  'https://res.cloudinary.com/dwealmbfi/video/upload/v1797526368/Output_1_jszjmg.mp4',
+];
+
 const Studio: React.FC = () => {
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const location = useLocation();
@@ -24,18 +30,21 @@ const Studio: React.FC = () => {
   const [chatHistory, setChatHistory] = useState<{ role: 'user' | 'assistant'; text: string }[]>([]);
   const [isTyping, setIsTyping] = useState(false);
 
-  // ==== HERO VIDEOS (encadenados 1 → 2 → 1 → …) ====
-  const video1Ref = useRef<HTMLVideoElement>(null);
-  const video2Ref = useRef<HTMLVideoElement>(null);
-  const [activeVideo, setActiveVideo] = useState<1 | 2>(1);
+  // ==== HERO VIDEOS (encadenados 1 → 3 → 2 → 1 …) ====
+  const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
+  const [activeVideo, setActiveVideo] = useState(0);
 
   useEffect(() => {
     if (!isHome) return;
-    const v = activeVideo === 1 ? video1Ref.current : video2Ref.current;
+    const v = videoRefs.current[activeVideo];
     if (!v) return;
     try { v.currentTime = 0; } catch {}
     v.play().catch(() => {});
   }, [activeVideo, isHome]);
+
+  const handleVideoEnded = (index: number) => {
+    setActiveVideo((index + 1) % HERO_VIDEOS.length);
+  };
 
   const activeCategory: CategoryGroup | null = React.useMemo(() => {
     if (isHome) return null;
@@ -158,29 +167,20 @@ const Studio: React.FC = () => {
 
       {isHome && (
         <div className="relative h-screen overflow-hidden bg-black">
-          {/* ===== VÍDEO 1 (fondo) ===== */}
-          <video
-            ref={video1Ref}
-            src="https://res.cloudinary.com/dwealmbfi/video/upload/v1797526373/Untitled_asset_fado8b.mp4"
-            muted
-            playsInline
-            preload="auto"
-            onEnded={() => setActiveVideo(2)}
-            className="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
-            style={{ opacity: activeVideo === 1 ? 1 : 0 }}
-          />
-
-          {/* ===== VÍDEO 2 (fondo) ===== */}
-          <video
-            ref={video2Ref}
-            src="https://res.cloudinary.com/dwealmbfi/video/upload/v1797526368/Output_1_jszjmg.mp4"
-            muted
-            playsInline
-            preload="auto"
-            onEnded={() => setActiveVideo(1)}
-            className="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
-            style={{ opacity: activeVideo === 2 ? 1 : 0 }}
-          />
+          {/* ===== VÍDEOS DEL HERO (1 → 3 → 2 → 1) ===== */}
+          {HERO_VIDEOS.map((src, i) => (
+            <video
+              key={src}
+              ref={(el) => { videoRefs.current[i] = el; }}
+              src={src}
+              muted
+              playsInline
+              preload="auto"
+              onEnded={() => handleVideoEnded(i)}
+              className="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
+              style={{ opacity: activeVideo === i ? 1 : 0 }}
+            />
+          ))}
 
           {/* Capa oscura suave para que el texto blanco siga leyéndose */}
           <div className="absolute inset-0 bg-black/30 z-[5]" />
